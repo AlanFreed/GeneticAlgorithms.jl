@@ -1,153 +1,328 @@
-# Here resides the driver for our genetic algorithm.
+#=
+Created on Thr 14 Jun 2024
+Updated on Tue 29 Dec 2026
+Translated from python (code dated 09/08/2017) with enhancements for Julia.
+=#
 
 """
-Genetic algorithms are procedures whereby one can parameterize a model against data. Genetic algorithms are probabolistic, in contrast with gradient methods which are deterministic.
+This Julia module implements a genetic algorithm (GA) that was a translation (with refinements and enhancements) of a Python code written by the author for teaching numerical methods to his students at TAMU. This, in turn, was a translation from a Pascal code that, in turn, was a translation of the author's original GA written in an experimental programming language: Zonnon. The author used his Zonnon code to illustrate the art of writing object-oriented code to his students at SVSU, for which genetic algorithms are well suited. It turns out that genetic algorithms are also well suited for illustrating the power of Julia's multiple dispatch paradigm. A most notable difference is that the Julia implementation is blazingly fast.
 
-To simplify this help, we use the alias
-```Julia
+From a biologic interpretation, the genetic algorithm implemented here is a colony of creatures that advances their quality of life (fitness) from one generation to the next. Each instance of type *GeneticAlgorithm* is a colony or collection of creatures whose population is sustained from one generation to the next. Mating between male and female creatures occurs through a process known as tournament play, where the most fit contestant from a random selection of contestants is chosen for mating. Typically, each successive generation is more fit than its predecessor, i.e., the colony's quality of life improves with each new generation.
+
+To install this package, download the following packages from their URL address:
+
+```julia
+using Pkg
+Pkg.add(url = "https://github.com/AlanFreed/PhysicalFields.jl")
+Pkg.add(url = "https://github.com/AlanFreed/GeneticAlgorithms.jl")
+```
+
+# To create an IO stream for writing out to a file.
+#    json_stream = PF.openJSONWriter(my_dir_path::String, my_file_name::String)::IOStream
+# To create an IO stream for reading in from a file.
+#    json_stream = PF.openJSONReader(my_dir_path::String, my_file_name::String)::IOStream
+# To close an IO stream.
+#    PF.closeJSONStream(json_stream::IOStream)
+The following *GeneticAlgorithm* types can be read-from and written-to a json file, viz.
+
+> *Sex*, *Gene*, *Chromosome*, *Genome*, *Creature*, *Colony* and *GeneticAlgorithm*
+
+while the user interfaces with this software by writing code for types:
+
+> *MyData*, *MyParameters*, $MyFitness$ and $MyModel*.
+
+Documentation is available for the module *GeneticAlgorithms* (you are reading it), for the exported types (*Sex$, *Gene*, *Chromosome*, *Genome*, *Creature*, *Colony*, *GeneticAlgorithm*, *MyData*, *MyParameters*, *MyFitness* and *MyModel*), and for the exported constants *male*, *female*, *dominant* and *recessive*. A template is included in the documentation of *MyModel*.
+
+Documentation is also available for a collection of useful functions, e.g., in the writing of one's objective function whereby fitness is determined, viz.: *L₁*, *L₂*, *L∞*, *mean*, *median*, *stdDev*, *skewness*, *excessKurtosis*, *firstMoment*, *secondMoment*, *thirdMoment*, *fourthMoment*, *x_causes_y*, *PearsonCorrCoef*, *SpearmanRankCorrCoef* and *KendallRankCorrCoef*.
+
+Examples are included in the subdirectory /test.
+
+There is a *README.md* Markdown document that accompanies this software, too.
+
+**Note**: An early attempt to *thread* the solver in `_evaluate` lead to bogus results. I leave this for a latter challenge, or maybe someone else can figure out how to do this.
+"""
+module GeneticAlgorithms
+
+using
+    JSON,
+    PhysicalFields,
+    Statistics,
+    StatsBase,
+    Xicor
+
 import
     PhysicalFields as PF
-```
 
-# GeneticAlgorithm
+export
+    # From Functions.jl
+    # norms
+    L₁,  # L₁(x) = ∥x∥₁ =   ∑ᵢ₌₁ⁿ |xᵢ|    or  L₁(x,y) = ∥x-y∥₁ =   ∑ᵢ₌₁ⁿ |xᵢ-yᵢ|
+    L₂,  # L₂(x) = ∥x∥₂ = √(∑ᵢ₌₁ⁿ |xᵢ|²)  or  L₂(x,y) = ∥x-y∥₂ = √(∑ᵢ₌₁ⁿ |xᵢ-yᵢ|²)
+    L∞,  # L∞(x) = ∥x∥∞ = maxᵢ₌₁ⁿ |xᵢ|    or  L∞(x,y) = ∥x-y∥∞ = maxᵢ₌₁ⁿ |xᵢ-yᵢ|
+    # They obey: 0 ≤ ∥x∥∞ ≤ ∥x∥₂ ≤ ∥x∥₁ ≤ √n ∥x∥₂ ≤ n ∥x∥∞ < ∞
+    # statistics
+    mean,
+    median,
+    stdDev,
+    variance,
+    skewness,
+    excessKurtosis,
+    # moments
+    firstMoment,
+    secondMoment,
+    thirdMoment,
+    fourthMoment,
+    # correlation statistics
+    x_causes_y,
+    PearsonCorrCoef,
+    SpearmanRankCorrCoef,
+    KendallRankCorrCoef,
 
-```Julia
-struct GeneticAlgorithm
-    colony::Colony
-end
-```
-where a `colony` is a population of creatures that evolves from one generation to the next.
+    # From Sex.jl
+    # constants
+    male,
+    female,
+    # data structure
+    Sex,
+    # overloaded operators
+    ==,
+    ≠,
+    # overloaded methods
+    copy,
+    toString,
+    toFile,
+    fromFile,
+    # methods
+    isMale,
+    isFemale,
 
-## Constructor
+    # From Genes.jl
+    #constants
+    dominant,
+    recessive,
+    # data structure
+    Gene,
+    # overloaded operators
+    ==,
+    ≠,
+    # overloaded methods
+    get,
+    set!,
+    copy,
+    toBinaryString,
+    toFile,
+    fromFile,
+    # methods
+    mutate!,
+    isDominant,
+    isRecessive,
+    
+    # from Chromosomes.jl
+    # data structure
+    Chromosome,
+    # overloaded operators
+    ==,
+    ≠,
+    # overloaded methods
+    getindex,
+    setindex!,
+    copy,
+    toString,
+    toBinaryString,
+    toFile,
+    fromFile,
+    mutate!,
+    # methods
+    crossover,
+    decode,
+    encode!,
+    get_parameter,
+    get_parameter_units,
+    get_parameter_value,
+    set_parameter_value!,
+    
+    # from MyParameters.jl
+    # abstract type
+    Parameters,
+    # overloaded methods
+    get_parameter,
+    get_parameter_units,
+    get_parameter_value,
+    set_parameter_value!,
+    # meta methods
+    length,
+    get_parameter_symbol,
+    get_parameter_index,
+    get_parameter_name,
+    get_parameters
 
-```Julia
-ga = GeneticAlgorithm(colony)
-```
+include("Functions.jl")
 
-## Method
+include("Sex.jl")
 
-```Julia
-run!(ga::GeneticAlgorithm; verbose::Bool = true)
-```
-Function `run!` calls a solver for genetic algorithm `ga` whose population size and number of generations to advance through are determined internally. A report is written to file for the user to read. If `verbose` is `true`, the default, then the report only contains information pertaining to the initial and final generations; otherwise, information is written into the report for each generation traversed.
+include("Genes.jl")
+
+include("Chromosomes.jl")
+    
+include("MyParameters.jl")
+
+#=
+include("Genomes.jl")
+
+include("Creatures.jl")
+
+include("Colonies.jl")
+
+include("MyData.jl")
+
+include("MyModel.jl")
+
+include("GeneticAlgorithms.jl")
+=#
+
+end # GeneticAlgorithms
 
 
-### Persistence
+using
+    JSON,
+    PhysicalFields,
+    Statistics,
+    StatsBase,
+    Xicor
 
-To open or close an IOStream attached to a JSON file, call
-```julia
-json_stream = PF.openJSONWriter(<my_dir_path>, <my_file_name.json>)
-```
-> which opens a `json_stream` of type *IOStream* for a file `<my_file_name.json>` located in directory `<my_dir_path>`, both of which are strings, while
-```julia
-PF.closeJSONStream(json_stream)
-```
-> flushes the buffer and closes this `json_stream`.
+import
+    PhysicalFields as PF
 
-To write or read an instance of type *GeneticAlgorithm* to or from a JSON file, call
-```julia
-toFile(geneticAlgorithm, json_stream)
-```
-> which writes a geneticAlgorithm of type *GeneticAlgorithm* to the JSON file attached to a `json_stream` of type *IOStream*, while
-```julia
-geneticAlgorithm = fromFile(GeneticAlgorithm, json_stream)
-```
-> reads a geneticAlgorithm of type *GeneticAlgorithm* from the JSON file attached to `json_stream.
-"""
-struct GeneticAlgorithm
-    colony::Colony
+export
+    # abstract type
+    Parameters,
 
-    # constructor
+    # mutable type
+    Gene,
+    
+    # immutable types
+    Sex,
+    Chromosome,
+    Genome,
+    Creature,
+    Colony,
 
-    function GeneticAlgorithm(colony::Colony)
-        new(colony)
-    end
-end # GeneticAlgorithm
+    # external constructors for type Creature
+    procreate,
+    alien,
+    conceive,
 
-# Methods for storing and retrieving a GeneticAlgorithm to and from a file.
+    # algorithm types
+    GeneticAlgorithm,
+    MyData,
+    MyModel,
 
-function toFile(genetic_algorithm::GeneticAlgorithm, json_stream::IOStream)
-    if isopen(json_stream)
-        (path, dotType) = splitext(string(typeof(genetic_algorithm)))
-        type = ""
-        for i in 2:length(dotType)
-            type = string(type, dotType[i])
-        end
-        PF.toFile(type, json_stream)
-        toFile(genetic_algorithm.colony, json_stream)
-    else
-        error("The supplied JSON stream is not open.")
-    end
-    return nothing
-end
+    # operators:
+    # logical arithmetic
+    ==, ≠, ≈, <, ≤, >, ≥,
+    # unary arithmetic
+    +, -,
+    # binary arithmetic
+    +, -, *, ÷, %, /, ^,
+    
+    # Vector norms can have either 1 or 2 arguments.
+    L₁,  # L₁(x) = ∥x∥₁ =   ∑ᵢ₌₁ⁿ |xᵢ|    or  L₁(x,y) = ∥x-y∥₁ =   ∑ᵢ₌₁ⁿ |xᵢ-yᵢ|
+    L₂,  # L₂(x) = ∥x∥₂ = √(∑ᵢ₌₁ⁿ |xᵢ|²)  or  L₂(x,y) = ∥x-y∥₂ = √(∑ᵢ₌₁ⁿ |xᵢ-yᵢ|²)
+    L∞,  # L∞(x) = ∥x∥∞ = maxᵢ₌₁ⁿ |xᵢ|    or  L∞(x,y) = ∥x-y∥∞ = maxᵢ₌₁ⁿ |xᵢ-yᵢ|
+    # They obey: 0 ≤ ∥x∥∞ ≤ ∥x∥₂ ≤ ∥x∥₁ ≤ √n ∥x∥₂ ≤ n ∥x∥∞ < ∞
+    
+    # Some prebuilt objective functions that one can choose from:
+    L₁ObjFn,       # ∥Y-y∥₁/∥Y∥₁, Y and y are responses: experimental vs model, respectively.
+    L₂ObjFn,       # ∥Y-y∥₂/∥Y∥₂, Y and y are responses: experimental vs model, respectively.
+    L∞ObjFn,       # ∥Y-y∥∞/∥Y∥∞, Y and y are responses: experimental vs model, respectively.
+    L₁ObjPowerFn,  # ∥xY-xy∥₁/∥xY∥₁, x is control, Y and y are responses.
+    L₂ObjPowerFn,  # ∥xY-xy∥₂/∥xY∥₂, x is control, Y and y are responses.
+    L∞ObjPowerFn,  # ∥xY-xy∥∞/∥xY∥∞, x is control, Y and y are responses.
+    
+    # Sample statistics; one argument:
+    mean,
+    median,
+    stdDev,
+    skewness,
+    excessKurtosis,
+    # Sample statistics; two arguments, e.g., experimental response vs. model prediction:
+    x_causes_y,
+    PearsonCorrCoef,
+    SpearmanRankCorrCoef,
+    KendallRankCorrCoef,
+    
+    # Higher-level methods.
+    run!,
+    advance!,
+    solve,
+    report,
 
-function fromFile(::Type{GeneticAlgorithm}, json_stream::IOStream)::GeneticAlgorithm
-    if isopen(json_stream)
-        type = PF.fromFile(String, json_stream)
-        if type ≠ "GeneticAlgorithm"
-            error("Unknown type. Cannot be parsed from file.")
-        end
-        colony = fromFile(Colony, json_stream)
-    else
-        error("The supplied JSON stream is not open.")
-    end
-    return GeneticAlgorithm(colony)
-end
+    # Methods for handling the mutable type, Gene.
+    get,
+    set!,
 
-# Script for execution.
+    getindex,  # Enables alias notation: value = vector[index] for vectors of type Vector.
+    setindex!, # Enables alias notation: vector[index] = value for vectors of type Vector.
+    
+    # The following methods do NOT have an alias vector-like notation.
+    length,
+    # Retrieve a parameter at a specified name or location, or a vector of all parameters.
+    get_parameter,
+    get_parameters,
+    # Retrieving parameter information:
+    get_parameter_index,
+    get_parameter_symbol,
+    get_parameter_name,
+    get_parameter_units,
+    get_parameter_value,
+    # and asigning a parameter's value at a specified name or location:
+    set_parameter_value!,
+    
+    # basic methods
+    copy,
+    toString,
+    toBinaryString,
+    toFile,
+    fromFile,
 
-function run!(genetic_algorithm::GeneticAlgorithm; verbose::Bool=true)
-    print("Each ⋅ represents one generation evolved out of ")
-    print(string(genetic_algorithm.colony.generations))
-    println(" generations total.")
-    print("  ")
+    # genetics methods
+    isDominant,
+    isRecessive,
+    isMale,
+    isFemale,
+    mutate!,
+    decode,
+    encode!,
+    crossover,
 
-    # Open an IO-stream to write to.
-    my_dir = string(pwd(), "/files/")
-    if !isdir(my_dir)
-        mkdir(my_dir)
-    end
-    my_file = string(my_dir, "ga_report.txt")
-    if isfile(my_file)
-        my_stream = open(my_file; lock=true, read=false, write=true, 
-                         create=false, truncate=true, append=true)
-    else
-        my_stream = open(my_file; lock=true, read=false, write=true, 
-                         create=true, truncate=true, append=true)
-    end
-    seekstart(my_stream)
+    # genetics constants
+    dominant,
+    recessive,
+    male,
+    female
 
-    # The first generation.
-    s = ""
-    g = PF.toString(genetic_algorithm.colony.generation)
-    G = string(genetic_algorithm.colony.generations)
-    s = string(s, "For generation ", g, " of ", G, ":\n\n")
-    s = string(s, report(genetic_algorithm.colony))
-    write(my_stream, s)
-    flush(my_stream)
+# Files prefaced with *My* require some code that an user must supply.
 
-    # Run the genetic algorithm.
-    for i in 2:genetic_algorithm.colony.generations-1
-        print("⋅")
-        advance!(genetic_algorithm.colony)
-        if verbose
-            g = PF.toString(genetic_algorithm.colony.generation)
-            s = string("For generation ", g, " of ", G, ":\n\n")
-            s = string(s, report(genetic_algorithm.colony))
-            write(my_stream, s)
-            flush(my_stream)
-        end
-    end
-    println("⋅")
-    advance!(genetic_algorithm.colony)
-    println("The genetic algorithm has finished.\n")
-    g = PF.toString(genetic_algorithm.colony.generation)
-    s = string("For generation ", g, " of ", G, ":\n\n")
-    s = string(s, report(genetic_algorithm.colony))
-    write(my_stream, s)
-    flush(my_stream)
-    close(my_stream)
-    println("See file ", my_file, " for a report.")
+include("Functions.jl")
 
-    return nothing
-end # run!
+include("Sex.jl")
+
+include("Genes.jl")
+
+include("Chromosomes.jl")
+
+include("MyParameters.jl")
+
+include("Genomes.jl")
+
+include("Creatures.jl")
+
+include("Colonies.jl")
+
+include("MyData.jl")
+
+include("MyModel.jl")
+
+include("GeneticAlgorithms.jl")
+
+end # module GeneticAlgorithms
