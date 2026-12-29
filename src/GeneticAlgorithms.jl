@@ -25,19 +25,19 @@ Pkg.add(url = "https://github.com/AlanFreed/GeneticAlgorithms.jl")
 #    PF.closeJSONStream(json_stream::IOStream)
 The following *GeneticAlgorithm* types can be read-from and written-to a json file, viz.
 
-> *Sex*, *Gene*, *Chromosome*, *Genome*, *Creature*, *Colony* and *GeneticAlgorithm*
+> `Sex`, `Gene`, `Chromosome`, `Genome`, `Creature`, `Colony` and `GeneticAlgorithm`
 
 while the user interfaces with this software by writing code for types:
 
-> *MyData*, *MyParameters*, $MyFitness$ and $MyModel*.
+> `MyData`, `MyParameters`, `MyFitness` and `MyModel`.
 
-Documentation is available for the module *GeneticAlgorithms* (you are reading it), for the exported types (*Sex$, *Gene*, *Chromosome*, *Genome*, *Creature*, *Colony*, *GeneticAlgorithm*, *MyData*, *MyParameters*, *MyFitness* and *MyModel*), and for the exported constants *male*, *female*, *dominant* and *recessive*. A template is included in the documentation of *MyModel*.
+Documentation is available for the module `GeneticAlgorithms` (you are reading it), for the exported types (`Sex`, `Gene*, `Chromosome`, `Genome`, `Creature`, `Colony`, `GeneticAlgorithm`, `MyData`, `MyParameters`, `MyFitness` and `MyModel`), and for the exported constants `male`, `female`, `dominant` and `recessive`. A template is included in the documentation of `MyModel`.
 
-Documentation is also available for a collection of useful functions, e.g., in the writing of one's objective function whereby fitness is determined, viz.: *L₁*, *L₂*, *L∞*, *mean*, *median*, *stdDev*, *skewness*, *excessKurtosis*, *firstMoment*, *secondMoment*, *thirdMoment*, *fourthMoment*, *x_causes_y*, *PearsonCorrCoef*, *SpearmanRankCorrCoef* and *KendallRankCorrCoef*.
+Documentation is also available for a collection of useful functions, e.g., in the writing of one's objective function whereby fitness is determined, viz.: `L₁`, `L₂`, `L∞`, `mean`, `median`, `stdDev`, `skewness`, `excessKurtosis`, `firstMoment`, `secondMoment`, `thirdMoment`, `fourthMoment`, `x_causes_y`, `PearsonCorrCoef`, `SpearmanRankCorrCoef` and `KendallRankCorrCoef`.
 
 Examples are included in the subdirectory /test.
 
-There is a *README.md* Markdown document that accompanies this software, too.
+There is a `README.md` Markdown document that accompanies this software, too.
 
 **Note**: An early attempt to *thread* the solver in `_evaluate` lead to bogus results. I leave this for a latter challenge, or maybe someone else can figure out how to do this.
 """
