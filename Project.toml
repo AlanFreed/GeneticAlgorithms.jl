@@ -1,6 +1,6 @@
 name = "GeneticAlgorithms"
 uuid = "a19e135c-5e69-4121-b36b-f716310c090d"
-version = "1.2.0"
+version = "1.2.2"
 authors = ["AlanFreed <alan.d.freed@proton.me>"]
 
 [deps]
