@@ -64,13 +64,13 @@ A solution is sought that maximizes some objective function. Here that objective
 
 ϕ = 1 / L₁(**ϵ**) + 1 / L₂(**ϵ**) + 1 / L∞(**ϵ**)
 
-where L₁ (1/n) = (1/n)Σᵢ₌₁ⁿ |ϵᵢ| is the L1 distance norm, L₂ = √((1/n) Σᵢ₌₁ⁿ ϵ²ᵢ) is the L2 distance norm, and L∞ = maxᵢ₌₁ⁿ(|ϵᵢ|) is the L∞ distance norm or Chebyshev's distance. Averaging the reciprocal of these three norms provides a versatile measure for fitness with good fitting potential over the span of data.
+where L₁ = (1/n)Σᵢ₌₁ⁿ |ϵᵢ| is the L1 distance norm, L₂ = √((1/n) Σᵢ₌₁ⁿ ϵ²ᵢ) is the L2 distance norm, and L∞ = maxᵢ₌₁ⁿ(|ϵᵢ|) is the L∞ distance norm or Chebyshev's distance. Averaging the reciprocal of these three norms provides a versatile measure for fitness with good fitting potential over the span of data.
 
 GAs seek to maximize a quality parameter referred to as *fitness*.  Hence, reciprocal values are used to describe the fitness of objective functions that minimize, and here we are minimizing error.
 
 ### Persistence
 
-Most objects created in this package are persistent in that they can be written to a JSON file and then read back in from that JSON file; specifically, package `JSON3.jl` is used for this purpose. 
+Most objects created in this package are persistent in that they can be written to a JSON file and then read back in from that JSON file; specifically, package `JSON.jl` is used for this purpose. 
 
 To open or close an IOStream attached to a JSON file, call
 ```julia
@@ -98,7 +98,7 @@ A creature is comprised of a genome and a fitness that associates with it, along
 
 A colony is a population of creatures, usually numbering in the hundreds.  To evolve a colony from one generation into the next, creatures from the existing generation are picked at random for mate selection via a process known as tournament play.  From two tournaments, a pair of parent creatures gets selected for mating with the outcome being a child creature that will move onto the next generation.  Only the elite creature from an existing population moves onto the next generation.  All other creatures perish at the moment when a new population of children from the current generation become the adults of the next generation.  Mating involves a crossover event with a high probability of occurrence between like pairs of chromosomes from two parents.  During such an event, a pair of chromosomes is split and their genetic information swapped (i.e., a crossover event occurs) which is a probabilistic outcome.  The end result is that a child's chromosome strands are comprised of gene segments from both parents.  
 
-The original generation is procreated.  Every gene is assigned an expression randomly, with 50-50 odds in that generation.  This provides a dispersed population over the window of admissible parametric values, i.e., a Monte Carlo sampling.  To aid in maintaining a diverse population, an immigrant or two may get introduced into a population as contestants for tournament play at the creation of each new generation, which should have a low probability of occurrence.  Mutation also aids in maintaining diversity.  No clones (identical twins) are allowed in this implementation of a genetic algorithm.  Instead of evolving a population of creatures to an existence where all creatures are clones of one another, which is sometimes done in GAs, this implementation of a GA determines its convergence criteria and population size according to formula derived by Goldberg [2] from probability theory.
+The original generation is procreated.  Every gene is assigned an expression randomly, with 50-50 odds in that generation.  This provides a dispersed population over the window of admissible parametric values, i.e., a Monte Carlo sampling.  To aid in maintaining a diverse population, an immigrant or two may get introduced into a population as contestants for tournament play at the creation of each new generation, which should have a low probability of occurrence.  Mutation also aids in maintaining diversity.  No clones (identical twins) are allowed in this implementation of a genetic algorithm.  Instead of evolving a population of creatures to an existence where all creatures are clones of one another, which is sometimes done in GAs, this implementation of a GA determines its convergence criteria and population size according to formulæ derived by Goldberg [2] from probability theory.
 
 **Note**: This is a probabilistic solver, so multiple runs of the genetic algorithm will likely produce multiple solutions. These solutions will distribute around the global minimum (and possibly local minima, too, if they exist within the solution space).
 
@@ -230,8 +230,8 @@ Chromosomes are instances of the type
 struct Chromosome
     parameter_min::PF.PhysicalScalar
     parameter_max::PF.PhysicalScalar
-    genes::Int
-    expressions::Int64
+    genes::UInt8
+    expressions::UInt128
     genotype::Vector{Gene}
 end
 ```
@@ -251,16 +251,16 @@ The constructor typically used is
 ```julia
     chromosome = Chromosome(parameter_min::PF.PhysicalScalar,
                             parameter_max::PF.PhysicalScalar,
-                            significant_figures::Int)
+                            significant_figures::UInt8)
 ```
 > where `parameter_min` and `parameter_max` are described above, while `significant_figures` specifies the number of digits in accuracy, in a probabilistic sense, sought by a solution for the model's parameters.
 
-The general constructor called by, e.g., JSON3 is
+The general constructor called by, e.g., JSON is
 ```julia
     chromosome = Chromosome(parameter_min::PF.PhysicalScalar,
                             parameter_max::PF.PhysicalScalar,
-                            genes::Int,
-                            expressions::Int64,
+                            genes::UInt8,
+                            expressions::UInt128,
                             genotype::Vector{Gene})
 ```
 
@@ -302,9 +302,9 @@ mutate!(chromosome::Chromosome, probability_mutation::Float64)
 > performs a random flip in gene expression (i.e., dominant to recessive or vice versa) at a specified probability for mutation applied to each gene in a chromosome.
 
 ```julia
-C = crossover(A::Chromosome, B::Chromosome, probability_mutation::Float64, probability_crossover::Float64)
+child = crossover(♂::Chromosome, ♀::Chromosome, probability_mutation::Float64, probability_crossover::Float64)
 ```
-> performs a crossover at conception between two chromosomes coming from parents A and B with possibilities for individual gene mutation and crossover (chromosome splitting). The result is a child chromosome C.
+> performs a crossover at conception between two chromosomes: one coming from a male parents ♂ and the other from a female parent ♀, with possibilities for individual gene mutation and crossover (chromosome splitting). The result is a child chromosome.
 
 ```julia
 θ = decode(chromosome::Chromosome)
@@ -336,9 +336,9 @@ Genomes are instances of the type
 
 ```julia
 struct Genome
-    parameters_constrained::Vector{Tuple{Int,Int}}
-    genes::Int
-    chromosomes::Int
+    parameters_constrained::Vector{Tuple{UInt8,UInt8}}
+    genes::UInt16
+    chromosomes::UInt8
     genotypes::Vector{Chromosome}
 end
 ```
@@ -355,8 +355,8 @@ Two constructors are provided. The one most likely called by a user is
 ```julia
 genome = Genome(parameters_min::Vector{PF.PhysicalScalar},
                 parameters_max::Vector{PF.PhysicalScalar},
-                parameters_constrained::Vector{Tuple{Int,Int}}, 
-                significant_figures::Int)
+                parameters_constrained::Vector{Tuple{UInt8,UInt8}}, 
+                significant_figures::UInt8)
 ```
 where
 
@@ -367,11 +367,11 @@ where
 
 > **NOTE**: if `parameters_min[i] ≈ parameters_max[i]` then the phenotype being represented by the chromosome at index i will be taken to be constant, fixed to the value of this collapsed range.
 
-While the general constructor called, e.g., by JSON3 is
+While the general constructor called, e.g., by JSON is
 ```julia
-genome = Genome(parameters_constrained::Vector{Tuple{Int,Int}},
-                genes::Int,
-                chromosomes::Int, 
+genome = Genome(parameters_constrained::Vector{Tuple{UInt8,UInt8}},
+                genes::UInt16,
+                chromosomes::UInt8, 
                 genotypes::Vector{Chromosome})
 ```
 
@@ -413,17 +413,17 @@ mutate!(genome::Genome, probability_mutation::Float64)
 > performs a random flip in gene expression (i.e., dominant to recessive or vice versa) at a specified probability of mutation applied to each gene in the genome.
 
 ```julia
-C = crossover(A::Genome, B::Genome, probability_mutation::Float64, probability_crossover::Float64)
+child = crossover(♂::Genome, ♀::Genome, probability_mutation::Float64, probability_crossover::Float64)
 ```
-> performs a crossover or conception between two genomes coming from *parents* A and B with a possibility for individual gene mutations and with a likelyhood for crossover (chromosome splitting or sharing between parents).  The result is a *child* genome C.
+> performs a crossover or conception between two genomes coming from *parents* ♂ and ♀ with a possibility for individual gene mutations and with a likelihood for crossover (chromosome splitting or sharing between parents).  The result is a *child* genome.
 
 ```julia
 θ = decode(genome::Genome)
 ```
-> returns a vector of phenotypes held by the genome. (The parameters θ of a model, which is a vector of physical scalars, possibly with different physical units, i.e., each parameter is an instance of type `Vector{PF.PhysicalScalar}.`)
+> returns a vector of phenotypes held by the genome. (The parameters θ of a model, which is a vector of physical scalars, possibly with different physical units, i.e., each parameter is an instance of type `PF.VectorOfPhysicalScalars.`)
 
 ```julia
-encode!(genome::Genome, θ::Vector{PF.PhysicalScalar})
+encode!(genome::Genome, θ::PF.VectorOfPhysicalScalars)
 ```
 > assigns phenotypes (the parameters θ of a model) to a genome.
 
@@ -468,10 +468,10 @@ There are three internal constructors and three external constructors for creati
 #### Internal Constructors
 
 ```julia
-creature = Creature(parameters_min::Vector{PF.PhysicalScalar},
-                    parameters_max::Vector{PF.PhysicalScalar},
-                    parameters_constrained::Vector{Tuple{Int,Int}}, 
-                    significant_figures::Int)
+creature = Creature(parameters_min::PF.VectorOfPhysicalScalars,
+                    parameters_max::PF.VectorOfPhysicalScalars,
+                    parameters_constrained::Vector{Tuple{UInt8,UInt8}}, 
+                    significant_figures::UInt8)
 ```
 ```julia
 creature = Creature(fitness::Float64, DNA::Genome)
@@ -485,7 +485,7 @@ where
 2. *parameters_max* is a vector containing the maximum scalar values for each phenotype, i.e., each parameter in the model being parameterized, viz., θₘₐₓ[i].
 3. *parameters_constrained* is a vector of tuples [(l,r), …] imposing constraints of θ[l] < θ[r], i.e., they are tuples of vector index pairs. If there are no such constraints for your model, then send `parameters_constrained = Vector{Tuple}(undef, 0)` to the constructor.
 4. *significant_figures* specifies the number of digits in accuracy, in a probabilistic sense, sought by a solution for the model's parameters.
-5. *fitness* is a value of the objective function as it pertains to the creature.
+5. *fitness* is a value of the objective function, as it pertains to the creature.
 6. *DNA* is the genetic material of a creature.
 
 > **NOTE**: if a `parameters_min[i] ≈ parameters_max[i]` then the phenotype being represented by the chromosome at index i will be taken to be constant, fixed to the value of this collapsed range.
@@ -495,30 +495,30 @@ where
 These are the constructors used most commonly.
 
 ```julia
-creature = procreate(parameters_min::Vector{PF.PhysicalScalar},
-                     parameters_max::Vector{PF.PhysicalScalar}, 
-                     parameters_constrained::Vector{Tuple{Int,Int}}, 
-                     significant_figures::Int)
+creature = procreate(parameters_min::PF.VectorOfPhysicalScalars,
+                     parameters_max::PF.VectorOfPhysicalScalars, 
+                     parameters_constrained::Vector{Tuple{UInt8,UInt8}}, 
+                     significant_figures::UInt8)
 ```
 > returns a *creature* of type **Creature** whose parameters are assigned at random. Its arguments are discussed above.
 
 ```julia
-creature = alien(parameters_alien::Vector{PF.PhysicalScalar},
-                 parameters_min::Vector{PF.PhysicalScalar},
-                 parameters_max::Vector{PF.PhysicalScalar},
-                 parameters_constrained::Vector{Tuple{Int,Int}},
-                 significant_figures::Int)
+creature = alien(parameters_alien::PF.VectorOfPhysicalScalars,
+                 parameters_min::PF.VectorOfPhysicalScalars,
+                 parameters_max::PF.VectorOfPhysicalScalars,
+                 parameters_constrained::Vector{Tuple{UInt8,UInt8}},
+                 significant_figures::UInt8)
 ```
 > returns a *creature* of type **Creature** whose parameters are assigned by the user via vector `parameters_alien.` Its other arguments are discussed above.
 
 ```julia
-creature = conceive(parentA::Creature, 
-                    parentB::Creature,
-                    parameters_constrained::Vector{Tuple{Int,Int}},
+creature = conceive(parent_♂::Creature, 
+                    parent_♀::Creature,
+                    parameters_constrained::Vector{Tuple{UInt8,UInt8}},
                     probability_mutation::Float64,
                     probability_crossover::Float64)
 ```
-> returns a *creature* of type **Creature** whose parameters arise from a mating between two parents, viz., *parentA* and *parentB*. Here *probability_mutation* specifies the probability of a gene mutating at conception. This probability is typically quite small. While *probability_crossover* specifies the probability of the parents' chromosomes splitting and pairing at conception; hence, the child will share genes from both of its parents. This probability is typically quite large. Argument *parameters_constrained* is discussed above.
+> returns a *creature* of type **Creature** whose parameters arise from a mating between two parents, viz., male *parent_♂* and female *parent_♀*. Here *probability_mutation* specifies the probability of a gene mutating at conception. This probability is typically quite small. While *probability_crossover* specifies the probability of the parents' chromosomes splitting and pairing at conception; hence, the child will share genes from both of its parents. This probability is typically quite large. Argument *parameters_constrained* is discussed above.
 
 ### Operators
 
@@ -568,9 +568,9 @@ This data structure, for which the user is responsible, is where the actual data
 
 ```julia
 struct TheData
-    experiments::Int
-    conjugate_pairs::Vector{Int}
-    data_points::Vector{Int}
+    experiments::UInt8
+    data_pairs::Vector{UInt8}
+    data_points::Vector{UInt16}
     # independent variable
     time::Vector{PF.ArrayOfPhysicalScalars}
     # dependent variables
@@ -582,42 +582,42 @@ end
 where
 
 1. *experiments* specifies the number of distinct experiments that were run. For example, one experiment could have been done in 1D, while a second experiment could have been done in 2D.
-2. *conjugate_pairs* specify the number of conjuage pairs, i.e., (input, output), (control, response), (cause, effect), … pairings that were monitored per experiment. Thermodynamic examples for conjugate pairs include (temperature, entropy), (pressure, volume), (chemical potential, particle number), etc.
+2. *data_pairs* specify the number of scalar valued conjugate pairs, i.e., (input, output), (control, response), (cause, effect), … pairings that were monitored per experiment. Thermodynamic examples for conjugate pairs include: (temperature, entropy), (pressure, volume), (chemical potential, particle number), etc.
 3. *data_points* specify the number of data points recorded per experiment over the conjugate pairs relevant to each experiment.
 4. *control* contains scalar valued fields (numbers with physical units) for the control variables belonging to the input of each conjugate pair at each datum point in each experiment that was run. These data will provide inputs to the user's model when it is being solved.
 5. *time* is an ordered sequence of moments (the independent variable), one for each datum point in each experiment that was run. If the experiment is (quasi) static, then the user should send `Vector{PF.ArrayOfPhysicalScalars}(undef, 0)` to the constructor.
 6. *response_exp* contains scalar valued fields (numbers with physical units) for the experimental response variables (subject to the control variables) belonging to the output of each conjugate pair at each datum point in each experiment run.
 7. *response_mod* contains the model's response subject to the control variables. Their values are filled in by the solver whose solution history, for many classes of model, is needed in order to advance a solution. These theoretical data will be contrasted with their experimental counterparts to assess a model's goodness of fit.
 
-Arrays *conjugate_pairs* and *data_points* index as [i], where
+Arrays *data_pairs* and *data_points* index as [i], where
 
 > `i ∈ [1, experiments]`.
 
-Array *time* indexes as [i][k], where
+Array *time* indexes as [i][j], where
 
-> `i ∈ [1, experiments]`, `k ∈ [1, data_points[i]]`.
+> `i ∈ [1, experiments]`, `j ∈ [1, data_points[i]]`.
 
 Arrays *control*, *response_exp* and *response_mod* index as [i][j][k], where
 
-> `i ∈ [1, experiments]`, `j ∈ [1, conjugate_pairs[i]]` and `k ∈ [1, data_points[i]]`, with `[i][j][:]` having the same physical units at each fixed i,j.
+> `i ∈ [1, experiments]`, `j ∈ [1, data_pairs[i]]` and `k ∈ [1, data_points[i]]`, with `[i][j][:]` having the same physical units at each fixed i,j.
 
 ### Constructors
 
 The user's constructor.
 ```julia
-data = TheData(experiments::Int,
-               conjugate_pairs::Vector{Int},
-               data_points::Vector{Int},
+data = TheData(experiments::UInt8,
+               data_pairs::Vector{UInt8},
+               data_points::Vector{UInt16},
                time::Vector{PF.ArrayOfPhysicalScalars},
                control::Vector{Vector{PF.ArrayOfPhysicalScalars}},
                response_exp::Vector{Vector{PF.ArrayOfPhysicalScalars}})
 ```
 
-The constructor used, e.g., by JSON3.
+The constructor used, e.g., by JSON.
 ```julia
-data = TheData(experiments::Int,
-               conjugate_pairs::Vector{Int},
-               data_points::Vector{Int},
+data = TheData(experiments::UInt8,
+               data_pairs::Vector{UInt8},
+               data_points::Vector{UInt16},
                time::Vector{PF.ArrayOfPhysicalScalars},
                control::Vector{Vector{PF.ArrayOfPhysicalScalars}},
                response_exp::Vector{Vector{PF.ArrayOfPhysicalScalars}},
@@ -645,22 +645,30 @@ data = fromFile(TheData, json_stream)
 ```
 > reads the data of type *TheData* from the JSON file attached to `json_stream`.
 
+## Parameters
+
+```julia
+struct TheParameters <: abstractParameters
+	<parameter names and values, e.g.,
+	    a::PF.PhysicalScalar
+	    b::PF.PhysicalScalar
+	    c::PF.PhysicalScalar>
+end TheParameters
+```
+where `my_parameters = TheParameters(a, b, c)` where *a*, *b* and *c* are three model parameters, which themselves are instances of type `PF.PhysicalScalar.`
+
+With the model's parameters established by such a `struct` one can establish one's model.
+
 ## Model
 
 Here is where the user establishes their own model for parameterization.
 
 ### Types
 
-The parent type for all parameter types that are to be supplied to the constructor of type Model is
-```julia
-abstract type AbstractParameters end
-```
-whose instances are created by the user for holding the model parameters belonging to their particular model.
-
 A model is a parametric type parameterized over instances of the above abstract type; specifically,
 ```julia
-struct Model{Parameters}
-    θ::Parameters
+struct TheModel{TheParameters}
+    θ::TheParameters
     data::TheData
 end
 ```
@@ -673,33 +681,33 @@ where
 
 Get and set methods are provided such that
 ```julia
-θ = get(model::Model)
+θ = get(my_model::TheModel)
 ```
-> returns a vector θ of type `Vector{PF.PhysicalScalar}` that holds the parameters belonging to a model, i.e., `θ = get(model)`.
+> returns a vector θ of type `PF.VectorOfPhysicalScalars` that holds the parameters belonging to a model, i.e., `θ = get(my_model)`.
 
 ```julia
-θ = getindex(model::Model, index::Int)
+θ = getindex(my_model::TheModel, index::Int)
 ```
-> returns a scalar θ of type `PF.PhysicalScalar` held in the vector of parameters at location index in the model,  i.e., `θ = model[index]`.
+> returns a scalar θ of type `PF.PhysicalScalar` held in the vector of parameters at location index in the model,  i.e., `θ = my_model[index]`.
 
 ```julia
-set!(model::Model, θ::Vector{PF.PhysicalScalar})
+set!(my_model::TheModel, θ::PF.VectorOfPhysicalScalars)
 ```
-> assigns a vector of parameters θ to a model, i.e., `model.θ = set!(model, θ)`.
+> assigns a vector of parameters θ to a model, i.e., `my_model.θ = set!(my_model, θ)`.
 
 ```julia
-setindex!(model::Model, θ::PF.PhysicalScalar, index::Int)
+setindex!(my_model::TheModel, θ::PF.PhysicalScalar, index::Int)
 ```
-> assigns a scalar θ to location index in the vector of parameters belonging to a model, i.e., `model.θ[index] = θ`. 
+> assigns a scalar θ to location index in the vector of parameters belonging to a model, i.e., `my_model.θ[index] = θ`. 
 
 ### Solver
 
 ```julia
-solve!(model::Model) = solve!(model.θ, model)
+solve!(my_model::TheModel) = solve!(my_model.θ, my_model)
 ```
-The user must write their own function `solve!(model.θ, model).` The compiler will use multiple dispatch on the type describing model.θ in order to select a correct implementation of solve! at runtime.
+The user must write their own function `solve!(my_model.θ, my_model).` The compiler will use multiple dispatch on the type describing my_model.θ in order to select a correct implementation of solve! at runtime.
 
-This method solves a model using the control data supplied within field model.data.control, and if it is dynamic, using field model.data.time, too, placing the model's predicted response into field model.data.response_mod.
+This method solves a model using the control data supplied within field my_model.data.control, and if it is dynamic, using field my_model.data.time, too, placing the model's predicted response into field my_model.data.response_mod.
 
 ## Colony
 
@@ -709,19 +717,19 @@ A colony is a population of creatures in a genetic algorithm. It is the colony t
 
 ```julia
 struct Colony
-    myparameters::AbstractParameters
-    mydata::ExperimentalData
+    my_parameters::TheParameters
+    my_data::TheData
     # Fields pertaining to the creatures of a colony.
     probability_mutation::Float64
     probability_crossover::Float64
     probability_immigrant::Float64
-    parameters_min::Vector{PF.PhysicalScalar}
-    parameters_max::Vector{PF.PhysicalScalar}
-    parameters_constrained::Vector{Tuple{Int,Int}}
-    significant_figures::Int
+    parameters_min::PF.VectorOfPhysicalScalars
+    parameters_max::PF.VectorOfPhysicalScalars
+    parameters_constrained::Vector{Tuple{UInt8,UInt8}}
+    significant_figures::UInt8
     # Fields pertaining to the colony itself.
-    population::Int
-    generations::Int
+    population::UInt16
+    generations::UInt16
     elite::Creature
     # Mutable fields pertaining to the colony itself.
     generation::PF.MInteger
@@ -735,22 +743,22 @@ end
 The constructor most likely to be called by a user is
 
 ```julia
-colony = Colony(myparameters::AbstractParameters,
-                mydata::TheData, 
+colony = Colony(my_parameters::TheParameters,
+                my_data::TheData, 
                 # Fields pertaining to the creatures of a colony.
                 probability_mutation::Float64, 
                 probability_crossover::Float64, 
                 probability_immigrant::Float64,
-                parameters_alien::Vector{PF.PhysicalScalar},
-                parameters_min::Vector{PF.PhysicalScalar},
-                parameters_max::Vector{PF.PhysicalScalar}, 
-                parameters_constrained::Vector{Tuple{Int,Int}}, 
-                significant_figures::Int)
+                parameters_alien::PF.VectorOfPhysicalScalars,
+                parameters_min::PF.VectorOfPhysicalScalars,
+                parameters_max::PF.VectorOfPhysicalScalars, 
+                parameters_constrained::Vector{Tuple{UInt8,UInt8}}, 
+                significant_figures::UInt8)
 ```
 where
 
-1. *myparameters* is an object holding the model's parameters θ whose supertype is AbstractParameters. What is needed by this constructor is the object itself, i.e., its fields for meta programming, not the actual values held by these fields.
-2. *mydata* holds the experimental data that the model is to be fit against, whose optimal parameters θ are sought, plus it is a container for the model's predictions, too.
+1. *my_parameters* is an object of type TheParameters that holds the model's parameters θ as a data structure whose supertype is AbstractParameters. What is needed by this constructor is the object itself, i.e., its fields for meta programming, not the actual values held by these fields.
+2. *my_data* holds the experimental data that the model is to be fit against, whose optimal parameters θ are sought, plus it is a container for the model's predictions, too.
 3. *probability_mutation* is the probability of a gene mutation occurring at conception, i.e., a gene swapping its expression. Typically this is at a low value, e.g., < 0.05.
 4. *probability_crossover* is the probability of a crossover event occurring at conception, i.e., the splitting and pairing of chromosomes coming from two parents. Typically this is at a large value, e.g., > 0.95.
 5. *probability_immigrant* is the probability of introducing an immigrant into tournament play (mate selection) after the first generation. This diversity helps the genetic algorithm's search grid from focusing in on a possible solution that is locally optimal over the parameter space, but maybe not globally optimal.
@@ -762,21 +770,21 @@ where
 
 > If a minimum parameter equals its maximum parameter at any given index in the sense that `parameters_min[i] ≈ parameters_max[i]` at say index i, then that model parameter, i.e., θ[i], will be taken to be fixed at its specified value.
 
-The full constructor (used by JSON3) is
+The full constructor (used by JSON) is
 ```julia
-colony = Colony(myparameters::AbstractParameters,
-                mydata::TheData,
+colony = Colony(my_parameters::TheParameters,
+                my_data::TheData,
                 # Fields pertaining to the creatures of a colony.
                 probability_mutation::Float64,
                 probability_crossover::Float64,
                 probability_immigrant::Float64,
-                parameters_min::Vector{PF.PhysicalScalar},
-                parameters_max::Vector{PF.PhysicalScalar},
-                parameters_constrained::Vector{Tuple{Int,Int}},
-                significant_figures::Int,
+                parameters_min::PF.VectorOfPhysicalScalars
+                parameters_max::PF.VectorOfPhysicalScalars,
+                parameters_constrained::Vector{Tuple{UInt8,UInt8}},
+                significant_figures::UInt8,
                 # Fields pertaining to the colony itself.
-                population::Int,
-                generations::Int,
+                population::UInt16,
+                generations::UInt16,
                 elite::Creature,
                 # Mutable fields pertaining to the colony itself.
                 generation::PF.MInteger,
@@ -786,7 +794,7 @@ colony = Colony(myparameters::AbstractParameters,
 whose arguments, in addition to those of the first constructor, include:
 
 1. *population* establishes how many creatures comprise the colony. This is fixed from one generation to the next, and is established through a formula derived from probability theory by D. Goldberg (2002) in the other constructor.
-2. *generations* specifies the number of generations estimated to achieve a convergence for the parameters sought, in a statistical sense. This is established through a formula derived from probability theory by D. Goldberg (2002) in the other constructor.
+2. *generations* specifies the number of generations estimated to achieve a convergence for the parameters sought, in a statistical sense. This is established through a formula derived from probability theory by D. Goldberg (2002).
 3. *elite* is the most fit creature in the population at its current generation.
 4. *generation* is a counter representing the current generation along a solution path that will end when `generation == generations`.
 5. *children* is a vector holding the newly conceived creatures of a generation that are to become the adults of the next generation.
@@ -838,9 +846,9 @@ genetic_algorithm = GeneticAlgorithm(colony)
 ### Methods
 
 ```Julia
-run!(genetic_algorithm::GeneticAlgorithm; verbose::Bool = true)
+run_genetic_algorithm(verbose::Bool = false)
 ```
-Function `run!` calls a solver for the *genetic_algorithm* whose population size and number of generations to advance through are determined internally. A report is written to file for the user to read. If keyword `verbose` is *true*, the default, then a page in this report is written for each generation of the colony; otherwise, the report only contains information pertaining to the initial and final generations.
+Function `run_genetic_algorithm` calls a solver for the *genetic_algorithm* whose population size and number of generations to advance through are determined internally. A report is written to file for the user to read. If keyword `verbose` is *true*, then a page in this report is written for each generation of the colony; otherwise, `verbose` is *false*, the default, implicating that the report contains information pertaining to only the initial and final generations.
 
 To write or read an instance of type *GeneticAlgorithm* to or from a JSON file, call
 ```julia
