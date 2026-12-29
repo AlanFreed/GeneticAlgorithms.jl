@@ -1,5 +1,5 @@
 """
-A colony is a population of creatures in a genetic algorithm. It is the colony that evolves from one generation to the next, converging toward an optimal state of fitness.
+A colony is a population of creatures in a genetic algorithm. It is the colony that evolves from one generation to the next, converging toward an optimal state of community fitness.
 
 To simplify this help, we use the alias
 ```julia
@@ -7,28 +7,29 @@ import
     PhysicalFields as PF
 ```
 
-# Colony
+# Type Colony
 
 ```julia
 struct Colony
-    myparameters::AbstractParameters
-    mydata::ExperimentalData
     # Fields pertaining to the creatures of a colony.
-    probability_mutation::Float64
-    probability_crossover::Float64
-    probability_immigrant::Float64
-    parameters_min::Vector{PF.PhysicalScalar}
-    parameters_max::Vector{PF.PhysicalScalar}
-    parameters_constrained::Vector{Tuple{Int,Int}}
-    significant_figures::Int
-    # Fields pertaining to the colony itself.
-    population::Int
-    generations::Int
-    elite::Creature
-    # Mutable fields pertaining to the colony itself.
+    probability_mutation::Real
+    probability_crossover::Real
+    probability_immigrant::Real
+    parameters_min::Parameters
+    parameters_max::Parameters
+    parameters_constrained::Vector{Tuple{UInt8,UInt8}}
+    significant_figures::UInt8
+    # Fields pertaining to the colony.
+    population::UInt16
+    generations::UInt16
+    combatants::UInt8
     generation::PF.MInteger
-    children::Vector{Creature}
+    males::PF.MInteger
+    females::PF.MInteger
+    elite_♂::Creature
+    elite_♀::Creature
     adults::Vector{Creature}
+    children::Vector{Creature}
 end
 ```
 
@@ -37,361 +38,312 @@ end
 The constructor most likely to be called by a user.
 
 ```julia
-colony = Colony(myparameters::AbstractParameters,
-                mydata::TheData, 
-                # Fields pertaining to the creatures of a colony.
-                probability_mutation::Float64, 
-                probability_crossover::Float64, 
-                probability_immigrant::Float64,
-                parameters_alien::Vector{PF.PhysicalScalar},
-                parameters_min::Vector{PF.PhysicalScalar},
-                parameters_max::Vector{PF.PhysicalScalar}, 
-                parameters_constrained::Vector{Tuple{Int,Int}}, 
-                significant_figures::Int)
+colony = Colony(probability_mutation::Real, 
+                probability_crossover::Real, 
+                probability_immigrant::Real,
+                parameters_alien::Parameters,
+                parameters_min::Parameters,
+                parameters_max::Parameters, 
+                parameters_constrained::Vector{Tuple{UInt8,UInt8}}, 
+                significant_figures::UInt8)
 ```
 where
-1. *myparameters* is an object holding the model's parameters θ whose supertype is AbstractParameters. What is needed by this constructor is the object itself, i.e., its fields for meta programming, not the actual values held by these fields.
-2. *mydata* holds the experimental data that the model is to be fit against, whose optimal parameters θ are sought, and is a container for the model's predictions, too.
-3. *probability_mutation* is the probability of a gene mutation occurring at conception, i.e., a gene swapping its expression. Typically this is at a low value, e.g., < 0.01.
-4. *probability_crossover* is the probability of a crossover event occurring at conception, i.e., the splitting and pairing of chromosomes coming from two parents. Typically this is at a large value, e.g., > 0.99.
-5. *probability_immigrant* is the probability of introducing an immigrant into tournament play (mate selection) after the first generation.
-6. *parameters_alien* is the user's best guess for parameters θ. If the user doesn't have a best guess, then the user should send `parameters_alien = Vector{PF.PhysicalScalar}(undef, 0)` to the constructor.
-7. *parameters_min* are lower bounds for the parameters θ being sought.
-8. *parameters_max* are upper bounds for the parameters θ being sought.
-9. *parameters_constrained* are tuples of indices (left, right) that impose an inequality constraint, viz.: `θ[left] < θ[right]`. If there are no constraints, then the user should send `parameters_constrained = Vector{Tuples}(undef, 0)` to the constructor.
-10. *significant_figures* is the number of significant figures of accuracy sought in a final solution for the parameters. There is a strong correlation between this value and how long it takes to get a solution. Values of 4 or 5 are common. They are bound to the interval [1…8].
+1. *probability_mutation* is the probability of a gene mutation occurring at conception, i.e., a gene swapping its expression. Typically this is at a low value, e.g., < 0.01.
+2. *probability_crossover* is the probability of a crossover event occurring at conception, i.e., the splitting and pairing of chromosomes coming from two parents. Typically this is at a large value, e.g., > 0.95.
+3. *probability_immigrant* is the probability of introducing an immigrant into tournament play (mate selection) after the first generation. Typically, this is at a low value, e.g., 1 or 2 per population size.
+4. *parameters_alien* is the user's best guess for parameters θ. If the user doesn't have a best guess, then the user should send `parameters_alien = nothing` to the constructor.
+5. *parameters_min* are lower bounds for the parameters θ being sought.
+6. *parameters_max* are upper bounds for the parameters θ being sought.
+7. *parameters_constrained* are tuples of indices (left, right) that impose an inequality constraint, viz.: `θ[left] < θ[right]`. If there are no constraints, then the user should send `parameters_constrained = nothing` to the constructor.
+8. *significant_figures* is the number of significant figures of accuracy sought in a final polution for the parameters. There is a strong correlation between this value and how long it will take to get a solution. Values of 4 or 5 are common. Acceptable values are bound to the interval [1…8].
 
-> If a minimum parameter equals its maximum parameter at any given index in the sense that `parameters_min[i] ≈ parameters_max[i]` at say index i, then that model parameter, i.e., θ[i], will be taken to be fixed at its specified value.
+### **NOTE**:
 
-### Full constructor (used by JSON3)
+If a minimum parameter equals its maximum parameter at any given index in the sense that `parameters_min[i] ≈ parameters_max[i]` at say index i, then that model parameter, i.e., θ[i], will be taken to be fixed at the value of this collapsed range.
+
+## Full constructor (used, e.g., by JSON)
 
 ```julia
-colony = Colony(myparameters::AbstractParameters,
-                mydata::TheData,
-                # Fields pertaining to the creatures of a colony.
-                probability_mutation::Float64,
-                probability_crossover::Float64,
-                probability_immigrant::Float64,
-                parameters_min::Vector{PF.PhysicalScalar},
-                parameters_max::Vector{PF.PhysicalScalar},
-                parameters_constrained::Vector{Tuple{Int,Int}},
-                significant_figures::Int,
-                # Fields pertaining to the colony itself.
-                population::Int,
-                generations::Int,
-                elite::Creature,
-                # Mutable fields pertaining to the colony itself.
+colony = Colony(probability_mutation::Real,
+                probability_crossover::Real,
+                probability_immigrant::Real,
+                parameters_min::Parameters,
+                parameters_max::Parameters,
+                parameters_constrained::Vector{Tuple{UInt8,UInt8}},
+                significant_figures::UInt8,
+                population::UInt16,
+                generations::UInt16,
+                combatants::UInt8,
                 generation::PF.MInteger,
-                children::Vector{Creature},
-                adults::Vector{Creature})
+                males::PF.MInteger,
+                females::PF.MInteger,
+                elite_♂::Creature,
+                elite_♀::Creature,
+                adults::Vector{Creature},
+                children::Vector{Creature})
 ```
 whose arguments, in addition to those of the first constructor, are:
-1. *population* establishes how many creatures comprise the colony. This is fixed from one generation to the next, and is established through a formula derived from probability theory by D. Goldberg (2002) in the other constructor.
-2. *generations* specifies the number of generations estimated to achieve a convergence for the parameters sought, in a statistical sense. This is established through a formula derived from probability theory by D. Goldberg (2002) in the other constructor.
-3. *elite* is the most fit creature in the population at its current generation.
+1. *population* establishes how many creatures comprise the colony. This is fixed from one generation to the next, and is established through a formula derived from probability theory by D. Goldberg (2002).
+2. *generations* specifies the number of generations estimated to achieve convergence for the parameters sought, in a statistical sense. This is established through a formula derived from probability theory by D. Goldberg (2002).
+3. *combatants* specifies how many parents are paired for mate selection.
 4. *generation* is a counter representing the current generation along a solution path that will end when `generation == generations`.
-5. *children* is a vector holding the newly conceived creatures of a generation that are to become the adults of the next generation.
-6. *adults* is a vector of creatures comprising the current generation, and who can mate.
+5. *males* is a tally of the number of men in the current population.
+6. *females* is a tally of the number of women in the current population.
+7. *elite_♂* is the most fit male creature in the current population.
+8. *elite_♀* is the most fit female creature in the current population.
+9. *adults* is a vector of creatures comprising the current generation, viz., those who can mate.
+10. *children* is a vector holding the newly conceived creatures belonging to the next generation.
 
 ## Methods
 
-### Advance the colony of creatures to its next generation.
-
-```julia
-advance!(colony::Colony)
-```
-> increments a solution along its path, advancing it by one generation.
-
-### Write a report
-
-```julia
-text = report(colony::Colony)
-```
-> returns a human-readable report via a string `text` that describes the health of the current generation through a slate of statistics.
-
-### Persistence
-
-To open or close an IOStream attached to a JSON file, call
-```julia
-json_stream = PF.openJSONWriter(<my_dir_path>, <my_file_name.json>)
-```
-> which opens a `json_stream` of type *IOStream* for a file `<my_file_name.json>` located in directory `<my_dir_path>`, both of which are strings, while
-```julia
-PF.closeJSONStream(json_stream)
-```
-> flushes the buffer and closes this `json_stream`.
-
-To write or read an instance of type *Colony* to or from a JSON file, call
-```julia
-toFile(colony, json_stream)
-```
-> which writes a colony of type *Colony* to the JSON file attached to a `json_stream` of type *IOStream*, while
-```julia
-colony = fromFile(Colony, json_stream)
-```
-> reads a colony of type *Colony* from the JSON file attached to `json_stream`.
+Its associated methods include:
+    `advance!`, `report`, `toFile` and `fromFile`.
 """
 struct Colony
-    myparameters::AbstractParameters
-    mydata::TheData
     # Fields pertaining to the creatures of a colony.
-    probability_mutation::Float64
-    probability_crossover::Float64
-    probability_immigrant::Float64
-    parameters_min::Vector{PF.PhysicalScalar}
-    parameters_max::Vector{PF.PhysicalScalar}
-    parameters_constrained::Vector{Tuple{Int,Int}}
-    significant_figures::Int
-    # Fields pertaining to the colony itself.
-    population::Int
-    generations::Int
-    elite::Creature
-    # Mutable fields pertaining to the colony itself.
+    probability_mutation::Real
+    probability_crossover::Real
+    probability_immigrant::Real
+    parameters_min::Parameters
+    parameters_max::Parameters
+    parameters_constrained::Vector{Tuple{UInt8,UInt8}}
+    significant_figures::UInt8
+    # Fields pertaining to the colony.
+    population::UInt16
+    generations::UInt16
+    combatants::UInt8
     generation::PF.MInteger
-    children::Vector{Creature}
+    males::PF.MInteger
+    females::PF.MInteger
+    elite_♂::Creature
+    elite_♀::Creature
     adults::Vector{Creature}
+    children::Vector{Creature}
 
-    # constructor
+    # Constructor typically called by the user.
 
-    function Colony(myparameters::AbstractParameters,
-                    mydata::TheData, 
-                    probability_mutation::Float64, 
-                    probability_crossover::Float64, 
-                    probability_immigrant::Float64,
-                    parameters_alien::Vector{PF.PhysicalScalar},
-                    parameters_min::Vector{PF.PhysicalScalar},
-                    parameters_max::Vector{PF.PhysicalScalar}, 
-                    parameters_constrained::Vector{Tuple{Int,Int}}, 
-                    significant_figures::Int)
+    function Colony(probability_mutation::Real, 
+                    probability_crossover::Real, 
+                    probability_immigrant::Real,
+                    parameters_alien::Parameters,
+                    parameters_min::Parameters,
+                    parameters_max::Parameters, 
+                    parameters_constrained::Vector{Tuple{UInt8,UInt8}}, 
+                    significant_figures::UInt8)
         
-        # Bound the inputs.
-        if significant_figures < 1
-            significant_figures = 1
-        end
-        if significant_figures > 8
-            significant_figures = 8
-        end
-
+        # Bound the probability inputs.
         if probability_mutation < 1.0e-6
-            probability_mutation = Float64(1.0e-6)
+            probability_mutation = 1.0e-6
         end
         if probability_mutation > 0.999999
-            probability_mutation = Float64(0.999999)
+            probability_mutation = 0.999999
         end
-
         if probability_crossover < 1.0e-6
-            probability_crossover = Float64(1.0e-6)
+            probability_crossover = 1.0e-6
         end
         if probability_crossover > 0.999999
-            probability_crossover = Float64(0.999999)
+            probability_crossover = 0.999999
         end
-
         if probability_immigrant < 1.0e-6
-            probability_immigrant = Float64(1.0e-6)
+            probability_immigrant = 1.0e-6
         end
         if probability_immigrant > 0.999999
-            probability_immigrant = Float64(0.999999)
+            probability_immigrant = 0.999999
         end
-
-        # Verify the dimensions.
-        N = fieldcount(typeof(myparameters))
-
-        if (length(parameters_alien) ≠ N) && (length(parameters_alien) ≠ 0)
-            msg = "The supplied alien has the wrong number of parameters."
-            throw(DimensionMismatch(msg))
+        if significant_figures < 1
+            significant_figures = UInt8(1)
         end
-
-        if (length(parameters_min) ≠ N) || (length(parameters_max) ≠ N)
-            msg = "The supplied bounds have the wrong number of parameters."
-            throw(DimensionMismatch(msg))
+        if significant_figures > 8
+            significant_figures = UInt8(8)
         end
         
-        # Verify the units.     
-        for n in 1:N
-            if length(parameters_alien) == 0
-                if parameters_min[n].units ≠ parameters_max[n].units
-                    error("Parameters' physical units were not consistent.")
-                end
+        # Create the elite male and female creatures.
+        if parameters_alien == nothing
+            elite1 = procreate(parameters_min, parameters_max, 
+                               parameters_constrained, significant_figures)
+            elite2 = procreate(parameters_min, parameters_max, 
+                               parameters_constrained, significant_figures)
+            while elite1.sex == elite2.sex
+                elite2 = procreate(parameters_min, parameters_max, 
+                                   parameters_constrained, significant_figures)
+            end
+            if isMale(elite1.sex)
+                elite_♂ = elite1
+                elite_♀ = elite2
             else
-                if (parameters_min[n].units ≠ parameters_max[n].units ||
-                    parameters_min[n].units ≠ parameters_alien[n].units)
-                    error("Parameters' physical units were not consistent.")
-                end
+                elite_♂ = elite2
+                elite_♀ = elite1
             end
+        else
+            elite_♂ = alien(parameters_alien, parameters_min, parameters_max,
+                            parameters_constrained, Sex(male), significant_figures)
+            elite_♀ = alien(parameters_alien, parameters_min, parameters_max,
+                            parameters_constrained, Sex(female), significant_figures)
         end
-        
-        # Ensure the parameters range of constrained pairs are compatible.
-        for i in 1:length(parameters_constrained)
-            (pL, pR) = parameters_constrained[i]
-            if parameters_min[pL] > parameters_min[pR]
-                parameters_min[pL] = parameters_min[pR]
-            end
-            if parameters_max[pR] < parameters_max[pL]
-                parameters_max[pR] = parameters_max[pL]
-            end
-        end
-
-        # Verify that the fields of object myparameters are PhysicalScalars.
-        for n in 1:N
-            symbol = fieldname(typeof(myparameters), n)
-            if fieldtype(typeof(myparameters), symbol) ≠ PF.PhysicalScalar
-                msg = "All parameter fields must be a PhysicalScalar.\n"
-                msg = string(msg, "   Field ", n, " was a ")
-                msg = string(msg, fieldtype(typeof(myparameters), symbol), ".")
-                error(msg)
-            end
-        end
-
-        # Create the model.
-        mymodel = Model(myparameters, mydata)
-
-        # Create the presupposed elite creature.
-        elite = alien(parameters_alien, parameters_min, parameters_max,
-                      parameters_constrained, significant_figures)
-        set!(mymodel, parameters(elite))
-        fitness = _evaluate(mymodel)
-        PF.set!(elite.fitness, fitness)
-
+                        
         # Determine the population size.
         # Formula for estimating population size is from D. Goldberg (2002).
-        alphabet = 2          # possible expressions: dominant and recessive
-        schemata = significant_figures  # length of prominant gene sequences
-        pop_size = (log(elite.DNA.genes) +
-                    schemata * log(alphabet) * alphabet^schemata) 
-        population = Int(ceil(pop_size))
+        alphabet   = 2          # possible expressions: dominant and recessive
+        schemata   = significant_figures  # length of prominant gene sequences
+        pop_size   = log(elite_♂.DNA.genes) + schemata * log(alphabet) * alphabet^schemata 
+        population = UInt16(min(ceil(pop_size), typemax(UInt16)))
 
-        # Determine the required number of generations.
+        # Determine probabalistic number of generations required to reach convergence.
         # Formula for estimating convergence is from D. Goldberg (2002).
-        combatants = population ÷ 50
-        if combatants < 3
-            combatants = 3
-        end
+        combatants  = UInt8(max(population ÷ 50, 3))
         converge_at = sqrt(elite.DNA.genes) * log(population - combatants)
         generation  = PF.MInteger(1)
-        generations = Int(ceil(converge_at))
+        generations = UInt16(ceil(converge_at))
        
-        # Create the initial population of adults.
-        adults = Vector{Creature}(undef, population)
-        adults[1] = elite
-        for i in 2:population
-            adult = procreate(parameters_min, parameters_max,
-                              parameters_constrained, significant_figures)
-            thread_model = Model(myparameters, mydata)
-            set!(thread_model, parameters(adult))
-            thread_fitness = _evaluate(thread_model)
-            PF.set!(adult.fitness, thread_fitness)
-            adults[i] = adult
+        # Procreate the initial population of adults.
+        adults    = Vector{Creature}(undef, population)
+        adults[1] = elite_♂
+        adults[2] = elite_♀
+        for i in 3:population
+            adults[i] = procreate(parameters_min, parameters_max,
+                                  parameters_constrained, significant_figures)
         end
 
-        # Find the elite creature in the population.
-        for i in 1:population
+        # Determine the number of males and females in the population.
+        males   = MInteger(1)
+        females = MInteger(1)
+        end
+        for i in 3:population
             adult = adults[i]
-            if adult.fitness > elite.fitness
-                elite = adult
+            if isMale(adult.sex)
+                men = PF.get(males)
+                PF.set!(males, men+1)
+            else
+                women = PF.get(females)
+                PF.set!(females, women+1)
             end
         end
 
         # Create the initial population of children.
         children = Vector{Creature}(undef, population)
         
-        new(myparameters, mydata,
-            probability_mutation, probability_crossover, probability_immigrant, 
+        new(probability_mutation, probability_crossover, probability_immigrant, 
             parameters_min, parameters_max, parameters_constrained,
-            significant_figures, population, generations, elite, generation, 
-            children, adults)::Colony
+            significant_figures, population, generations, combatants, generation,  
+            males, females, elite_♂, elite_♀, adults, children)
     end
-
-    function Colony(myparameters::AbstractParameters,
-                    mydata::TheData,
-                    probability_mutation::Float64,
-                    probability_crossover::Float64,
-                    probability_immigrant::Float64,
-                    parameters_min::Vector{PF.PhysicalScalar},
-                    parameters_max::Vector{PF.PhysicalScalar},
-                    parameters_constrained::Vector{Tuple{Int,Int}},
-                    significant_figures::Int,
-                    population::Int,
-                    generations::Int,
-                    elite::Creature,
+    
+    # Constructor used by JSON, etc.
+    
+    function Colony(probability_mutation::Real,
+                    probability_crossover::Real,
+                    probability_immigrant::Real,
+                    parameters_min::Parameters,
+                    parameters_max::Parameters,
+                    parameters_constrained::Vector{Tuple{UInt8,UInt8}},
+                    significant_figures::UInt8,
+                    population::UInt16,
+                    generations::UInt16,
+                    combatants::UInt8,
                     generation::PF.MInteger,
-                    children::Vector{Creature},
-                    adults::Vector{Creature})
-
-        new(myparameters, mydata,
-            probability_mutation, probability_crossover, probability_immigrant, 
+                    males::PF.MInteger,
+                    females::PF.MInteger,
+                    elite_♂::Creature,
+                    elite_♀::Creature,
+                    adults::Vector{Creature},
+                    children::Vector{Creature})
+        
+        new(probability_mutation, probability_crossover, probability_immigrant, 
             parameters_min, parameters_max, parameters_constrained,
-            significant_figures, population, generations, elite, generation, 
-            children, adults)::Colony
+            significant_figures, population, generations, combatants, generation,  
+            males, females, elite_♂, elite_♀, adults, children)
     end
 end # Colony
 
 # internal methods
 
-function _tournamentPlay(colony::Colony)::Creature
+function _tournamentPlay(colony::Colony)::Tuple{Creature, Creature}
+    MyParameters  = typeof(colony.parameters_min)
+    contestants_♂ = Vector{Creature}(undef, colony.combatants)
+    contestants_♀ = Vector{Creature}(undef, colony.combatants)
+    contestant    = 1
+        
+    # If required, add an immigrant pair into the population.
     if colony.probability_immigrant > rand()
-        # Add an immigrant to the population.
-        mostfit = procreate(colony.parameters_min, colony.parameters_max,
-                            colony.parameters_constrained,
-                            colony.significant_figures)
-        mymodel = Model(colony.myparameters, colony.mydata)
-        set!(mymodel, parameters(mostfit))
-        fitness = _evaluate(mymodel)
-        PF.set!(mostfit.fitness, fitness)
-    else
-        # Select a creature for mating.
-        combatants = colony.population ÷ 50
-        if combatants < 3
-            combatants = 3
-        end
-        contestants = Vector{Creature}(undef, combatants)
-        for i in 1:combatants
-            combatant = rand(1:colony.population)
-            contestants[i] = colony.adults[combatant]
-        end
-        mostfit = contestants[1]
-        for combatant in 2:combatants
-            contestant = contestants[combatant]
-            if contestant.fitness > mostfit.fitness
-                mostfit = contestant
+        contestants_♂[contestant] = Creature(colony.parameters_min, 
+                                             colony.parameters_max, 
+                                             colony.parameters_constrained,
+                                             Sex(male),
+                                             colony.significantfigures)
+        contestants_♀[contestant] = Creature(colony.parameters_min, 
+                                             colony.parameters_max, 
+                                             colony.parameters_constrained,
+                                             Sex(female),
+                                             colony.significantfigures)
+        contestant = 2
+        # Assess their fitness.
+        
+        ...
+        
+    end
+    
+    # Determine the remaining contestants for mating.
+    for combatant in contestant:colony.combatants
+        combatant1 = colony.adults[rand(1:colony.population)]
+        combatant2 = colony.adults[rand(1:colony.population)]
+        attempts   = 0
+        while combatant1.sex == combatant2.sex
+            attempts = attempts + 1
+            if attempts == 25
+                # This is a safety valve.  It should not occur in practice.
+                msg = "After 25 attempts, a male/female pair for mating\n"
+                msg = string(msg, "could not be found in the population of adults.\n")
+                msg = string(msg, "The population is trending towards all ")
+                msg = string(msg, toString(combatant1.sex), "s.")
+                error(msg)
             end
+            combatant2 = colony.adults[rand(1:colony.population)]
+        end
+        if isMale(combatant1.sex)
+            contestants_♂[combatant] = combatant1
+            contestants_♀[combatant] = combatant2
+        else
+            contestants_♂[combatant] = combatant2
+            contestants_♀[combatant] = combatant1
         end
     end
-    return mostfit
+    
+    # Find the most fit male and female for mating.
+    mostfit_♂ = contestants_♂[1]
+    mostfit_♀ = contestants_♀[1]
+    for combatant in 2:colony.combatants
+        contestant_♂ = contestants_♂[combatant]
+        if contestant_♂.fitness > mostfit_♂.fitness
+            mostfit_♂ = contestant_♂
+        end
+        contestant_♀ = contestants_♀[combatant]
+        if contestant_♀.fitness > mostfit_♀.fitness
+            mostfit_♀ = contestant_♀
+        end
+    end
+    
+    return (mostfit_♂, mostfit_♀)
 end # _tournamentPlay
 
 function _mate!(colony::Colony)
-    # Elite creature from current generation lives into the next generation.
-    colony.children[1] = copy(colony.elite)
+    # Elite creatures from current generation live on into the next generation.
+    colony.children[colony.population-1] = colony.elite_♂
+    colony.children[colony.population]   = colony.elite_♀
 
     # Mate the population.
-    for i in 2:colony.population
-        parentA = _tournamentPlay(colony)
-        parentB = _tournamentPlay(colony)
-        self_conception = 0
-        while parentB == parentA
-            self_conception = self_conception + 1
-            if self_conception == 25
-                # This is for safety. It should not occur in practice.
-                break
-            end
-            parentB = _tournamentPlay(colony)
-        end
-        child = conceive(parentA, parentB, 
+    for i in 1:colony.population-2
+        (parent_♂, parent_♀) = _tournamentPlay(colony)
+        child = conceive(parent_♂, parent_♀, 
                          colony.parameters_constrained,
                          colony.probability_mutation,
                          colony.probability_crossover)
         colony.children[i] = child
-    end
-
-    # Ensure there are no clones, i.e., that there are no identical twins.
-    for i in 2:colony.population
-        child = colony.children[i]
+        # Ensure there are no clones, i.e., that there are no identical twins.
         for j in 1:i-1
             if child == colony.children[j]
                 # Identical twins are not permitted within a generation.
-                parentA = _tournamentPlay(colony)
-                parentB = _tournamentPlay(colony)
-                new_child = conceive(parentA, parentB,
+                (parent_♂, parent_♀) = _tournamentPlay(colony)
+                new_child = conceive(parent_♂, parent_♀,
                                      colony.parameters_constrained,
                                      colony.probability_mutation,
                                      colony.probability_crossover)
@@ -402,14 +354,33 @@ function _mate!(colony::Colony)
     end
 
     # Determine the fitness for each child born into the colony.
-    for i in 2:colony.population
+    for i in 1:colony.population-2
         child = colony.children[i]
-        thread_model = Model(colony.myparameters, colony.mydata)
-        set!(thread_model, parameters(child))
-        fitness = _evaluate(thread_model)
+        my_model = MyModel(child.parameters, colony.my_data)
+        set!(my_model, child.parameters)
+        fitness = _evaluate(my_model)
         PF.set!(child.fitness, fitness)
         colony.children[i] = child
     end
+
+    # Find the elite male and female creatures in the next population.
+    at_♂ = 1
+    at_♀ = 1
+    for i in 1:population
+        child = colony.children[i]
+        if isMale(child.sex) && child.fitness > elite_♂.fitness
+            elite_♂ = child
+            at_♂    = i
+        end
+        if isFemale(child.sex) && child.fitness > elite_♀.fitness
+            elite_♀ = child
+            at_♀    = i
+        end
+    end
+    colony.children[at_♂] = colony.children[1]
+    colony.children[at_♀] = colony.children[2]
+    colony.children[1] = elite_♂
+    colony.children[2] = elite_♀
 
     return nothing
 end # _mate!
@@ -431,33 +402,28 @@ function _objfn(response_exp::PF.ArrayOfPhysicalScalars,
     # Goal is to maximize an objective function => 1 / minimize the error.
     res_exp = response_exp.array.vec
     res_mod = response_mod.array.vec
-    res_err = zeros(Float64, N)
-    for n = 1:N
-        res_err[n] = abs(res_exp[n] - res_mod[n])
-    end
-    
-    objfn = (N / StatsBase.L1dist(res_exp, res_mod) +         # 1 / L₁ norm
-             sqrt(N) / StatsBase.L2dist(res_exp, res_mod) +   # 1 / L₂ norm
-             1 / StatsBase.Linfdist(res_exp, res_mod))        # 1 / L∞ norm
+    objfn   = (N / StatsBase.L1dist(res_exp, res_mod) +         # 1 / L₁ norm
+               sqrt(N) / StatsBase.L2dist(res_exp, res_mod) +   # 1 / L₂ norm
+               1 / StatsBase.Linfdist(res_exp, res_mod))        # 1 / L∞ norm
 
     return objfn
 end # _objfn
     
-function _evaluate(model::Model)::Float64
+function _evaluate(model::TheModel)::Real
 
     # Populate the field model.data.response_mod.
     solve!(model)
 
     data_points = 0
     for exp in 1:model.data.experiments
-        data_points += (model.data.conjugate_pairs[exp] *
+        data_points += (model.data.data_pairs[exp] *
                         model.data.data_points[exp])
     end
 
     fitness = 0.0
     for exp in 1:model.data.experiments
         ratio = model.data.data_points[exp] / data_points
-        for pair in 1:model.data.conjugate_pairs[exp]
+        for pair in 1:model.data.data_pairs[exp]
             ϕ = _objfn(model.data.response_exp[exp][pair],
                        model.data.response_mod[exp][pair])
             fitness += ratio * ϕ
@@ -467,60 +433,9 @@ function _evaluate(model::Model)::Float64
     return fitness
 end # _evaluate
 
-function _corr_coef(model::Model)::Vector{Float64}
-    data_points = 0
-    for exp in 1:model.data.experiments
-        data_points += (model.data.conjugate_pairs[exp] *
-                        model.data.data_points[exp])
-    end
-    
-    corr_coef = zeros(Float64, 4)
-    for exp in 1:model.data.experiments
-        ratio = model.data.data_points[exp] / data_points
-        for pair in 1:model.data.conjugate_pairs[exp]
-            res_exp = model.data.response_exp[exp][pair].array.vec
-            res_mod = model.data.response_mod[exp][pair].array.vec
-            R = Vector{Float64}(undef, 4)
-            # Pearson's linear correlation coefficient r.
-            R[1] = Statistics.cor(res_exp, res_mod)
-            # Spearman's monotonic correlation coefficient ρ.
-            R[2] = StatsBase.corspearman(res_exp, res_mod)
-            # Kendall's monotonic correlation coefficient τ.
-            R[3] = StatsBase.corkendall(res_exp, res_mod)
-            # Chatterjee's nonlinear correlation coefficient ξ.
-            R[4] = Xicor.xicor(res_exp, res_mod)
-            for i in 1:4
-                corr_coef[i] = corr_coef[i] + ratio * R[i]
-            end
-        end
-    end
-    
-    return corr_coef
-end # _corr_coef
 
-function _stdDevElite(colony::Colony)::Vector{PF.PhysicalScalar}
-    parameters_elite = parameters(colony.elite)
-    len = length(parameters_elite)
-    
-    sum = zeros(Float64, len)
-    for i in 1:colony.population
-        adult = colony.adults[i]
-        parameters_adult = parameters(adult)
-        for j in 1:len
-            sum[j] = sum[j] + (PF.get(parameters_adult[j]) -
-                               PF.get(parameters_elite[j]))^2
-        end
-    end
-    
-    sde = Vector{PF.PhysicalScalar}(undef, len)
-    for i in 1:len
-        value  = sqrt(sum[i] / (colony.population - 1))
-        units  = colony.elite.DNA.genotypes[i].parameter_min.units
-        sde[i] = PF.PhysicalScalar(value, units)
-    end
-    
-    return sde
-end # _stdDevElite
+
+
 
 # exported methods
 
@@ -535,13 +450,19 @@ function advance!(colony::Colony)
 
     # Find the elite adult in this next generation.
     elite = colony.adults[1]
+    at_adult = 1
     for i in 2:colony.population
         adult = colony.adults[i]
         if adult.fitness > elite.fitness
             elite = adult
+            at_adult = i
         end
     end
+    set!(colony.elite, parameters(elite))
     PF.set!(colony.elite.fitness, PF.get(elite.fitness))
+    
+    colony.adults[at_adult] = colony.adults[1]
+    colony.adults[1] = elite
     for chromosome in 1:colony.elite.DNA.chromosomes
         colony.elite.DNA.genotypes[chromosome] = elite.DNA.genotypes[chromosome]
     end
@@ -603,9 +524,9 @@ function report(colony::Colony)::String
     end
     s = string(s, ".\n\n")
     if colony.generation == colony.generations
-        mymodel = Model(colony.myparameters, colony.mydata)
-        set!(mymodel, parameters(colony.elite))
-        corr_coef = _corr_coef(mymodel)
+        my_model = TheModel(colony.my_parameters, colony.my_data)
+        set!(my_model, parameters(colony.elite))
+        corr_coef = _corr_coef(my_model)
         
         s = string(s, "To aid in assessing goodness of fit, ")
         s = string(s, "a suite of correlation coefficients")
@@ -635,10 +556,10 @@ function report(colony::Colony)::String
     parameters_best = parameters(colony.elite)
     
     # Get parameter names from the fields of object colony.myparameters.
-    N = fieldcount(typeof(colony.myparameters))
+    N = fieldcount(typeof(colony.my_parameters))
     parameters_names = Vector{String}(undef, N)
     for n in 1:N
-        symbol = fieldname(typeof(colony.myparameters), n)
+        symbol = fieldname(typeof(colony.my_parameters), n)
         parameters_names[n] = chomp(String(symbol))
     end
 
@@ -652,10 +573,10 @@ function report(colony::Colony)::String
                 s = string(s, n, ": ", parameters_names[n], " ∈ ")
             end
         end
-        s = string(s, "[", PF.toString(PF.get(colony.parameters_min[n])), ", ",
-            PF.toString(PF.get(parameters_best[n])), ", ",
-            PF.toString(PF.get(colony.parameters_max[n])), "] ",
-            PF.toString(colony.parameters_min[n].units), "\n")
+        s = string(s, "[", PF.toString(PF.get(colony.parameters_min.values[n])), ", ",
+            PF.toString(PF.get(parameters_best.values[n])), ", ",
+            PF.toString(PF.get(colony.parameters_max.values[n])), "] ",
+            PF.toString(colony.parameters_min.units[n]), "\n")
         if n == N
             s = string(s, "\n")
         end
@@ -687,27 +608,92 @@ end # report
 
 # Methods for storing and retrieving a Colony to and from a file.
 
-StructTypes.StructType(::Type{Colony}) = StructTypes.Struct()
-
 function toFile(colony::Colony, json_stream::IOStream)
     if isopen(json_stream)
-        JSON3.write(json_stream, colony)
-        write(json_stream, '\n')
+        (path, dotType) = splitext(string(typeof(colony)))
+        type = ""
+        for i in 2:length(dotType)
+            type = string(type, dotType[i])
+        end
+        PF.toFile(type, json_stream)
+        
+        toFile(colony.parameters, json_stream)    ????
+        
+        N = fieldcount(typeof(model.θ))
+        θ = PF.VectorOfPhysicalScalars(N)
+        for n in 1:N
+            symbol = fieldname(typeof(model.θ), n)
+            θ[n]   = getfield(model.θ, symbol)
+        end
+        
+        toFile(colony.data, json_stream)
+        PF.toFile(colony.probability_mutation, json_stream)
+        PF.toFile(colony.probability_crossover, json_stream)
+        PF.toFile(colony.probability_immigrant, json_stream)
+        PF.toFile(colony.parameters_min, json_stream)
+        PF.toFile(colony.parameters_max, json_stream)
+        len = length(parameters_constrained)
+        PF.toFile(len, json_stream)
+        for i in 1:len
+            (intL, intR) = parameters_constrained[i]
+            PF.toFile(intL, json_stream)
+            PF.toFile(intR, json_stream)
+        end
+        PF.toFile(colony.significant_figures, json_stream)
+        PF.toFile(colony.population, json_stream)
+        PF.toFile(colony.generations, json_stream)
+        toFile(colony.elite, json_stream)
+        for child in 1:population
+            toFile(colony.children[child], json_stream)
+        end
+        for adult in 1:population
+            toFile(colony.adults[adult], json_steam)
+        end
     else
-        msg = "The supplied JSON stream is not open."
-        error(msg)
+        error("The supplied JSON stream is not open.")
     end
-    flush(json_stream)
     return nothing
 end
 
 function fromFile(::Type{Colony}, json_stream::IOStream)::Colony
     if isopen(json_stream)
-        colony = JSON3.read(readline(json_stream), Colony)
+        type = PF.fromFile(String, json_stream)
+        if type ≠ "Colony"
+            error("Unknown type. Cannot be parsed from file.")
+        end
     else
-        msg = "The supplied JSON stream is not open."
-        error(msg)
+        error("The supplied JSON stream is not open.")
     end
-    return colony
+    parameters = fromFile(MyParameters, json_stream)
+    data       = fromFile(TheData, json_stream)
+    probability_mutation  = PF.fromFile(Float64, json_stream)
+    probability_crossover = PF.fromFile(Float64, json_stream)
+    probability_immigrant = PF.fromFile(Float64, json_stream)
+    parameters_min = PF.fromFile(PF.VectorOfPhysicalScalars, json_stream)
+    parameters_max = PF.fromFile(PF.VectorOfPhysicalScalars, json_stream)
+    len = PF.fromFile(Int, json_stream)
+    parameters_constrained = Vector{Tuple{UInt8,UInt8}}(undef, len)
+    for i in 1:len
+        intL = PF.fromFile(UInt8, json_stream)
+        intR = PF.fromFile(UInt8, json_stream)
+        parameters_constrained[i] = (intL, intR)
+    end
+    significant_figures = PF.fromFile(UInt8, json_stream)
+    population  = PF.fromFile(UInt16, json_stream)
+    generations = PF.fromFile(UInt16, json_stream)
+    elite = fromFile(Creature, json_stream)
+    generation = PF.fromFile(PF.MInteger, json_stream)
+    children = Vector{Creature}(undef, population)
+    for child in 1:population
+        children[child] = fromFile(Creature, json_stream)
+    end
+    adults = Vector{Creature}(undef, population)
+    for adult in 1:population
+        adults[adult] = fromFile(Creature, json_stream)
+    end
+    return Colony(parameters, data,
+                  probability_mutation, probability_crossover, probability_immigrant, 
+                  parameters_min, parameters_max, parameters_constrained,
+                  significant_figures, population, generations, elite, generation, 
+                  children, adults)
 end
-

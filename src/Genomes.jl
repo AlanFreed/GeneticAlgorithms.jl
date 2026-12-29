@@ -1,5 +1,5 @@
 """
-A genome is a genetic container of chromosomes.  A genome represents all parameters in a model being parameterized in terms of their parameters' genetic counterparts.
+A genome is a genetic container for chromosomes. A genome represents all parameters in a model being parameterized in terms of their genetic counterparts.
 
 To simplify this help, we use the alias
 ```julia
@@ -7,187 +7,194 @@ import
     PhysicalFields as PF
 ```
 
-# Genome
+# Type Genome
 
 ```julia
 struct Genome
-    parameters_constrained::Vector{Tuple{Int,Int}}
-    genes::Int
-    chromosomes::Int
+    parameters_constrained::Vector{Tuple{UInt8,UInt8}}
+    sex::Sex
+    genes::UInt16
+    chromosomes::UInt8
     genotypes::Vector{Chromosome}
 end
 ```
 where
-1. *parameters_constrained* provides parameter constraints as tuple pairs, e.g., tuple (l, r) imposes a constraint of θ[l] < θ[r].
-2. *genes* specifies the number of genes that comprise a genome.
-3. *chromosomes* specifies the number of chromosomes that comprise a genome.
-4. *genotypes* provides the genetic material, viz., the chromosomes comprising a genome.
+1. *parameters_constrained* provides parameter constraints as tuple pairs, e.g., tuple (l, r) imposes a constraint of θ[l] < θ[r] where θ is a vector of parameters.
+2. *sex* specifies the sex of that creature for which this genome is assigned.
+3. *genes* specifies the number of genes that comprise a genome.
+4. *chromosomes* specifies the number of chromosomes that comprise a genome.
+5. *genotypes* provides the genetic material, viz., the chromosomes comprising a genome.
 
-## Constructor
+## Constructors
 
 ```julia
-g = Genome(parameters_min::Vector{PF.PhysicalScalar},
-           parameters_max::Vector{PF.PhysicalScalar},
-           parameters_constrained::Vector{Tuple{Int,Int}}, 
-           significant_figures::Int)
+g = Genome(parameters_min::Vector{PF.PhysicalScalars},
+           parameters_max::Vector{PF.PhysicalScalars},
+           parameters_constrained::Vector{Tuple{UInt8,UInt8}},
+           sex::Sex,
+           significant_figures::UInt8)
 ```
 where
-1. *parameters_min* is a vector containing the minimum values for each phenotype (parameter in the model) being parameterized, i.e., θₘᵢₙ[i].
+1. *parameters_min* is a vector containing the minimum values for each phenotype (each parameter in the model) being parameterized, i.e., θₘᵢₙ[i].
 2. *parameters_max* is a vector containing the maximum values for each phenotype in the model being parameterized, i.e., θₘₐₓ[i].
-3. *parameters_constrained* is a vector containing constraints between parameters, if any exit. If not, the user should send `parameters_constrained = Vector{Tuple}(undef, 0)` to this constructor.
-4. *significant_figures* specifies the number of digits in accuracy sought by a solution for the model's parameters.
+3. *parameters_constrained* is a vector containing constraints between parameters, if any exit. If not, the user should send `parameters_constrained = nothing` to this constructor.
+4. *sex* specifies the sex of that creature which is associated with this genome.
+5. *significant_figures* specifies the number of digits in accuracy sought by a solution for the model's parameters.
 
-> **NOTE**: if `parameters_min[i] ≈ parameters_max[i]` then the phenotype being represented by the chromosome at index i will be taken to be constant, fixed to the value of this collapsed range.
-
-## Operators
-
-`==` and `≠`
-
-## Methods
-
+An alternative constructor is
 ```julia
-chromosome = getindex(genome::Genome, index::Int)
+g = Genome(parameters_min::Parameters,
+           parameters_max::Parameters,
+           parameters_constrained::Vector{Tuple{UInt8,UInt8}},
+           sex::Sex,
+           significant_figures::UInt8)
 ```
-> returns a chromosome from a genome at location index, or `chromosome = genome[index]`.
+where the supertype of `parameters_min` and `parameters_max` is the abstract type `Parameters`.
 
-```julia
-setindex!(genome::Genome, chromosome::Chromosome, index::Int)
-```
-> assigns a chromosome to a genome at location index, or `genome[index] = chromosome`.
+### **NOTE**:
 
-```julia
-cc = copy(genome::Genome)
-```
-> returns a copy cc of the genome.
+If `parameters_min[i] ≈ parameters_max[i]`, then the phenotype being represented by the chromosome at index i will be taken to be constant, fixed to the value of this collapsed range.
 
-```julia
-str = toBinaryString(genome::Genome)
-```
-> returns a string str describing the genome written in a binary format.
+## Operators and methods
 
-```julia
-str = toString(genome::Genome)
-```
-> returns a string str representing the phenotypes expressed by a genome. 
-
-```julia
-mutate!(genome::Genome, probability_mutation::Float64)
-```
-> performs a random flip in gene expression (i.e., dominant to recessive or vice versa) at a specified probability of mutation applied to each gene in the genome.
-
-```julia
-C = crossover(A::Genome, B::Genome, probability_mutation::Float64, probability_crossover::Float64)
-```
-> Performs a crossover or conception between two genomes coming from *parents* A and B with a possibility for individual gene mutations and with a likelyhood for crossover (chromosome splitting or sharing between parents).  The result is a *child* genome C.
-
-```julia
-θ = decode(genome::Genome)
-```
-> returns a vector of phenotypes (the parameters θ of a model: a vector of physical scalars, possibly with different physical units, i.e., an instance of type `Vector{PF.PhysicalScalar}`) held by the genome.
-
-```julia
-encode!(genome::Genome, θ::Vector{PF.PhysicalScalar})
-```
-> assigns phenotypes (the parameters θ of a model) to a genome.
-
-### Persistence
-
-To open or close an IOStream attached to a JSON file, call
-```julia
-json_stream = PF.openJSONWriter(<my_dir_path>, <my_file_name.json>)
-```
-> which opens a `json_stream` of type *IOStream* for a file `<my_file_name.json>` located in directory `<my_dir_path>`, both of which are strings, while
-```julia
-PF.closeJSONStream(json_stream)
-```
-> flushes the buffer and closes this `json_stream`.
-
-To write or read an instance of type *Genome* to or from a JSON file, call
-```julia
-toFile(genome, json_stream)
-```
-> which writes a genome of type *Genome* to the JSON file attached to a `json_stream` of type *IOStream*, while
-```julia
-genome = fromFile(Genome, json_stream)
-```
-> reads a genome of type *Genome* from the JSON file attached to json_stream.
+Those associated with type Genome include:
+>   `==`, `≠`, `getindex`, `setindex!`, `get_parameter`, `get_parameter_units`, `get_parameter_value`, `set_parameter_value!`, `copy`, `crossover`, `toBinaryString`, `toString`, `toFile` and `fromFile`.
 """
 struct Genome
-    # Field that helps describe the parameters.
-    parameters_constrained::Vector{Tuple{Int,Int}}
+    # Field that helps establish the parameters.
+    parameters_constrained::Vector{Tuple{UInt8,UInt8}}
     # Fields that describe the genome.
-    genes::Int
-    chromosomes::Int
-    genotypes::Vector{Chromosome}
+    genes::UInt16
+    chromosomes::UInt8
+    genotypes::Vector{Chromosome}    # Elements of genotypes are mutable.
 
     # constructors
 
-    function Genome(parameters_min::Vector{PF.PhysicalScalar},
-                    parameters_max::Vector{PF.PhysicalScalar}, 
-                    parameters_constrained::Vector{Tuple{Int,Int}}, 
-                    significant_figures::Int)
+    function Genome(parameters_min::Vector{PF.PhysicalScalars},
+                    parameters_max::Vector{PF.PhysicalScalars}, 
+                    parameters_constrained::Vector{Tuple{UInt8,UInt8}}, 
+                    significant_figures::UInt8)
         # verify input
-        if length(parameters_min) == length(parameters_max)
-            chromosomes = length(parameters_min)
-        else
+        if length(parameters_min) ≠ length(parameters_max)
             msg = "Vectors parameters_min and parameters_max "
             msg = string(msg, "must have the same length.")
             throw(DimensionMismatch, msg)
         end
-        for i in 1:length(parameters_min)
-            p_min = parameters_min[i]
-            p_max = parameters_max[i]
+        chromosomes = UInt8(length(parameters_min))
+        for chromosome in 1:chromosomes
+            p_min = parameters_min[chromosome]
+            p_max = parameters_max[chromosome]
             if p_min.units ≠ p_max.units
-                msg = string("parameters_min[", i, "] and ")
-                msg = string(msg, "parameters_max[", i, "]\n")
+                msg = string("parameters_min[", PF.toString(chromosome), "] and ")
+                msg = string(msg, "parameters_max[", PF.toString(chromosome), "]\n")
                 msg = string(msg, "must have the same physical units.")
                 error(msg)
             end
         end
+        if parameters_constrained ≠ nothing
+            constrained = length(parameters_constrained)
+            for constraint in 1:constrained
+                (p_left, p_right) = parameters_constrained[constraint]
+                if p_left == p_right
+                    error("A parameter constraint can only exist between two different parameters.")
+                end
+                if p_left < 1 || p_left > chromosomes || p_right < 1 || p_right > chromosomes
+                    msg = "Constrained parameters must be bound to the interval [1, "
+                    msg = string(msg, PF.toString(chromosomes), "].")
+                    error(msg)
+                end
+            end
+        end
 
-        # create the genome with randomly assigned genes
+        # Create a genome with randomly assigned genes in each chromosome.
         genotypes = Vector{Chromosome}(undef, chromosomes)
-        for i in 1:chromosomes
-            genotypes[i] = Chromosome(parameters_min[i],
-                                      parameters_max[i], 
-                                      significant_figures)
+        for chromosome in 1:chromosomes
+            genotypes[chromosome] = Chromosome(parameters_min[chromosome],
+                                               parameters_max[chromosome], 
+                                               significant_figures)
         end
 
-        genes = 0
-        for i in 1:chromosomes
-            chromosome = genotypes[i]
-            genes = genes + chromosome.genes
+        genes = UInt16(0)
+        for chromosome in 1:chromosomes
+            a_chromosome = genotypes[chromosome]
+            genes = genes + UInt16(a_chromosome.genes)
         end
 
-        new(parameters_constrained, genes, chromosomes, genotypes)::Genome
+        new(parameters_constrained, genes, chromosomes, genotypes)
     end
     
-    function Genome(parameters_constrained::Vector{Tuple{Int,Int}},
-                    genes::Int,
-                    chromosomes::Int, 
+    function Genome(parameters_min::Parameters,
+                    parameters_max::Parameters, 
+                    parameters_constrained::Vector{Tuple{UInt8,UInt8}}, 
+                    significant_figures::UInt8)
+        vector_parameters_min = get_parameters(parameters_min)
+        vector_parameters_max = get_parameters(parameters_max)
+        
+        genome = Genome(vector_parameters_min, vector_parameters_max, 
+                        parameters_constrained, significant_figures)
+                        
+        return genome
+    end
+                    
+    function Genome(parameters_constrained::Vector{Tuple{UInt8,UInt8}},
+                    genes::UInt16,
+                    chromosomes::UInt8, 
                     genotypes::Vector{Chromosome})
-
-        new(parameters_constrained, genes, chromosomes, genotypes)::Genome
+        # verify input
+        if parameters_constrained ≠ nothing
+            constrained = length(parameters_constrained)
+            for constraint in 1:constrained
+                (p_left, p_right) = parameters_constrained[constraint]
+                if p_left == p_right
+                    error("A parameter constraint can only exist between two different parameters.")
+                end
+                if p_left < 1 || p_left > chromosomes || p_right < 1 || p_right > chromosomes
+                    msg = "Constrained parameters must be bound to the interval [1, "
+                    msg = string(msg, PF.toString(chromosomes), "].")
+                    error(msg)
+                end
+            end
+        end
+        if chromosomes ≠ length(genotypes)
+            error("The number of chromosomes does not equate with the length of genotypes.")
+        end
+        my_genes = 0
+        for chromosome in 1:chromosomes
+            my_chromosome = genome.genotypes[chromosome]
+            my_genes      = my_genes + my_chromosome.genes
+        end
+        if my_genes ≠ genes
+            error("The number of genes does not equate with the genes of the genotypes.")
+        end
+        
+        new(parameters_constrained, genes, chromosomes, genotypes)
     end
 end # Genome
 
 # operators
 
 function Base.:(==)(genome_left::Genome, genome_right::Genome)::Bool
+    if (genome_left.parameters_constrained ≠ nothing && 
+        genome_right.parameters_constrained ≠ nothing)
+        if (length(genome_left.parameters_constrained) ≠ 
+            length(genome_right.parameters_constrained)
+            return false
+        end
+        constrained = length(genome_left.parameters_constrained)
+        for constraint in 1:constrained
+        if (genome_left.parameters_constrained[constraint] ≠
+            genome_right.parameters_constrained[constraint])
+            return false
+        end
+    end
     if genome_left.genes ≠ genome_right.genes
         return false
     end
     if genome_left.chromosomes ≠ genome_right.chromosomes
         return false
     end
-    for i in 1:length(genome_left.parameters_constrained)
-        if (genome_left.parameters_constrained[i] ≠ 
-            genome_right.parameters_constrained[i])
-            return false
-        end
-    end
-    for i in 1:genome_left.chromosomes
-        if genome_left.genotypes[i] ≠ genome_right.genotypes[i]
+    for chromosome in 1:genome_left.chromosomes
+        if genome_left.genotypes[chromosome] ≠ genome_right.genotypes[chromosome]
             return false
         end
     end
@@ -201,43 +208,52 @@ end # ≠
 # methods
 
 function Base.:(getindex)(genome::Genome, index::Int)::Chromosome
-    if index ≥ 1 && index ≤ genome.chromosomes
-        chromosome = genome.genotypes[index]
-    else
+    if index < 1 || index > genome.chromosomes
         msg = "Admissible chromosome indices are ∈ [1…"
-        msg = string(msg, genome.chromosomes, "].")
+        msg = string(msg, PF.toString(genome.chromosomes), "].")
         throw(DimensionMismatch(msg))
     end
+    chromosome = genome.genotypes[index]
     return copy(chromosome)
 end # getindex
 
 function Base.:(setindex!)(genome::Genome, chromosome::Chromosome, index::Int)
-    if index ≥ 1 && index ≤ genome.chromosomes
-        old_chromosome = genome.genotypes[index]
-        if old_chromosome.parameter_max.units ≠ chromosome.parameter_max.units
-            error("Chromosome to be assigned has the wrong physical units.")
-        end
-        genome.genotypes[index] = copy(chromosome)
-    else
+    if index < 1 || index > genome.chromosomes
         msg = "Admissible chromosome indices are ∈ [1…"
-        msg = string(msg, genome.chromosomes, "].")
+        msg = string(msg, PF.toString(genome.chromosomes), "].")
         throw(DimensionMismatch(msg))
+    end
+    a_chromosome = copy(genome.genotypes[index])
+    if (a_chromosome.parameter_min ≈ chromosome.parameter_min &&
+        a_chromosome.parameter_max ≈ chromosome.parameter_max &&
+        a_chromosome.genes == chromosome.genes &&
+        a_chromosome.expressions == chromosome.expressions)
+        for gene in 1:chromosome.genes
+            a_chromosome.genotype[gene] = chromosome.genotype[gene]
+        end
+        genome.genotype[index] = a_chromosome
+    else
+        error("To assign a new chromosome (vector of genes) the data fields must be equivalent.")
     end
     return nothing
 end # setindex!
 
 function Base.:(copy)(genome::Genome)::Genome
-    constraints = length(genome.parameters_constrained)
-    parameters_constrained = Vector{Tuple{Int,Int}}(undef, constraints)
-    for i in 1:constraints
-        (left, right) = genome.parameters_constrained[i]
-        parameters_constrained[i] = (copy(left), copy(right))
+    if genome.parameters_constrained == nothing
+        parameters_constrained = nothing
+    else
+        constraints = length(genome.parameters_constrained)
+        parameters_constrained = Vector{Tuple{UInt8,UInt8}}(undef, constraints)
+        for constraint in 1:constraints
+            (p_left, p_right) = genome.parameters_constrained[constraint]
+            parameters_constrained[constraint] = (copy(p_left), copy(p_right))
+        end
     end
-    genes = copy(genome.genes)
-    chromosomes = copy(genome.chromosomes)
+    genes = UInt16(copy(genome.genes))
+    chromosomes = UInt8(copy(genome.chromosomes))
     genotypes = Vector{Chromosome}(undef, chromosomes)
-    for i in 1:chromosomes
-        genotypes[i] = copy(genome.genotypes[i])
+    for chromosome in 1:chromosomes
+        genotypes[chromosome] = copy(genome.genotypes[chromosome])
     end
     return Genome(parameters_constrained, genes, chromosomes, genotypes)
 end # copy
@@ -307,86 +323,137 @@ function toString(genome::Genome)::String
     return s
 end # toString
 
-function mutate!(genome::Genome, probability_mutation::Float64)
-    for i in 1:genome.chromosomes
-        chromosome = genome.genotypes[i]
-        mutate!(chromosome, probability_mutation)
-        genome.genotypes[i] = chromosome
-    end
-    return nothing
-end # mutate!
-
-function crossover(parentA::Genome, parentB::Genome,
-                   probability_mutation::Float64,
-                   probability_crossover::Float64)::Genome
-
-    if parentA.genes == parentB.genes
-        if parentA.chromosomes == parentB.chromosomes
-            child = copy(parentA)
-            for i in 1:child.chromosomes
-                child.genotypes[i] = crossover(parentA.genotypes[i],
-                                               parentB.genotypes[i],
-                                               probability_mutation,
-                                               probability_crossover)
+function crossover(parent_♂::Genome, parent_♀::Genome, child_sex::Sex,
+                   probability_mutation::Real, probability_crossover::Real)::Genome
+    # verify input
+    if (parent_♂.parameters_constrained ≠ nothing &&
+        parent_♀.parameters_constrained ≠ nothing)
+        if length(parent_♂.parameters_constrained) ≠ length(parent_♀.parameters_constrained)
+            error("The number of parameter constraints differs between the two parents.")
+        end
+        constrained = length(parent_♂.parameters_constrained)
+        for constraint in 1:constrained
+            if (parent_♂.parameters_constrained[constraint] ≠ 
+                parent_♀.parameters_constrained[constraint])
+                error("Parameter constraints for the two parents were not equal.")
             end
-        else
-            msg = "Parents must have the same number of chromosomes."
-            throw(DimensionMismatch(msg))
+        end
+        parameters_constrained = Vector{Tuple{UInt8,UInt8}}(undef, constrained)
+        for constraint in 1:constrained
+            parameters_constrained[constraint] = parent_♂.parameters_constrained[constraint]
         end
     else
-        msg = "Parents must have the same number of genes."
-        throw(DimensionMismatch(msg))
+        parameters_constrained = nothing
     end
+    genes       = parent_♂.genes
+    chromosomes = parent_♂.chromosomes
+    genotypes   = Vector{Chromosome}(undef, chromosomes)
+    for chromosome in 1:chromosomes
+        genotypes[chromosome] = crossover(parent_♂.genotypes[chromosome],
+                                          parent_♀.genotypes[chromosome],
+                                          child_sex,
+                                          probability_mutation,
+                                          probability_crossover)
+    end
+    child = Genome(parameters_constrained, genes, chromosomes, genotypes)
     return child
 end # crossover
 
-# Cannot return ArrayOfPhysicalScalars because units may vary between entries.
-function decode(genome::Genome)::Vector{PF.PhysicalScalar}
-    phenotypes = Vector{PF.PhysicalScalar}(undef, genome.chromosomes)
-    for chromosome in 1:genome.chromosomes
-        phenotypes[chromosome] = decode(genome.genotypes[chromosome])
-    end
-    return phenotypes
-end # decode
+# Extracting and assigning a model's parameters from/to a creature's genome.
 
-function encode!(genome::Genome, phenotypes::Vector{PF.PhysicalScalar})
-    # verify input
-    if genome.chromosomes ≠ length(phenotypes)
-        msg = "Number of chromosomes must equal number of phenotypes."
-        throw(DimensionMismatch, msg)
+function get_parameter(genome::Genome, index::Int)::PF.PhysicalScalar
+    if index < 1 || index > genome.chromosomes
+        msg = "Admissible chromosome indices are ∈ [1…"
+        msg = string(msg, PF.toString(genome.chromosomes), "].")
+        throw(DimensionMismatch(msg))
     end
+    chromosome = genome.genotypes[index]
+    return get_parameter(chromosome)
+end # get_parameter
 
-    for i in 1:genome.chromosomes
-        chromosome = genome.genotypes[i]
-        phenotype  = phenotypes[i]
-        encode!(chromosome, phenotype)
-        genome.genotypes[i] = chromosome
+function get_parameter_units(genome::Genome, index::Int)::PF.PhysicalUnits
+    if index < 1 || index > genome.chromosomes
+        msg = "Admissible chromosome indices are ∈ [1…"
+        msg = string(msg, PF.toString(genome.chromosomes), "].")
+        throw(DimensionMismatch(msg))
     end
-end # encode!
+    chromosome = genome.genotypes[index]
+    return get_parameter_units(chromosome)
+end # get_parameter_units
+
+function get_parameter_value(genome::Genome, index::Int)::Real
+    if index < 1 || index > genome.chromosomes
+        msg = "Admissible chromosome indices are ∈ [1…"
+        msg = string(msg, PF.toString(genome.chromosomes), "].")
+        throw(DimensionMismatch(msg))
+    end
+    chromosome = genome.genotypes[index]
+    return get_parameter_value(chromosome)
+end # get_parameter_value
+
+function set_parameter_value!(genome::Genome, value::Real, index::Int)
+    if index < 1 || index > genome.chromosomes
+        msg = "Admissible chromosome indices are ∈ [1…"
+        msg = string(msg, PF.toString(genome.chromosomes), "].")
+        throw(DimensionMismatch(msg))
+    end
+    chromosome = genome.genotypes[index]
+    set_parameter_value!(chromosome, value)
+    return nothing
+end # set_parameter_value!
 
 # Methods for storing and retrieving a Genome to and from a file.
 
-StructTypes.StructType(::Type{Genome}) = StructTypes.Struct()
-
 function toFile(genome::Genome, json_stream::IOStream)
     if isopen(json_stream)
-        JSON3.write(json_stream, genome)
-        write(json_stream, '\n')
+        (path, dotType) = splitext(string(typeof(genome)))
+        type = ""
+        for i in 2:length(dotType)
+            type = string(type, dotType[i])
+        end
+        PF.toFile(type, json_stream)
+        len = length(genome.parameters_constrained)
+        PF.toFile(len, json_stream)
+        for i in 1:len
+            (int1, int2) = genome.parameters_constrained[i]
+            PF.toFile(int1, json_stream)
+            PF.toFile(int2, json_stream)
+        end
+        PF.toFile(genome.genes, json_stream)
+        PF.toFile(genome.chromosomes, json_stream)
+        len = length(genome.genotypes)
+        PF.toFile(len, json_stream)
+        for i in 1:len
+            toFile(genome.genotypes[i], json_stream)
+        end
     else
-        msg = "The supplied JSON stream is not open."
-        error(msg)
+        error("The supplied JSON stream is not open.")
     end
-    flush(json_stream)
     return nothing
 end
 
 function fromFile(::Type{Genome}, json_stream::IOStream)::Genome
     if isopen(json_stream)
-        genome = JSON3.read(readline(json_stream), Genome)
+        type = PF.fromFile(String, json_stream)
+        if !(isequal(type, "Genome")
+            error("Unknown type. Cannot be parsed from file.")
+        end
+        len = PF.fromFile(Int, json_stream)
+        parameters_constrained = Vector{Tuple{UInt8,UInt8}}(undef, len)
+        for i in 1:len
+            int1 = PF.fromFile(UInt8, json_stream)
+            int2 = PF.fromFile(UInt8, json_stream)
+            parameters_constrained[i] = (int1, int2)
+        end
+        genes = PF.fromFile(UInt16, json_stream)
+        chromosomes = PF.fromFile(UInt8, json_stream)
+        len = PF.fromFile(Int, json_stream)
+        genotypes = Vector{Chromosome}(undef, len)
+        for i in 1:len
+            genotypes[i] = fromFile(Chromosome, json_stream)
+        end
     else
-        msg = "The supplied JSON stream is not open."
-        error(msg)
+        error("The supplied JSON stream is not open.")
     end
-    return genome
+    return Genome(parameters_constrained, genes, chromosomes, genotypes)
 end
-
